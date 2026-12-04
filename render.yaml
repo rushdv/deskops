@@ -5,13 +5,17 @@ services:
     rootDir: server
     plan: free
     buildCommand: npm ci && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm start
+    startCommand: npx prisma migrate deploy && npm run seed && npm start
     healthCheckPath: /health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 5000
+        value: "5000"
+      - key: ENABLE_EMBEDDED_WORKER
+        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
@@ -25,21 +29,6 @@ services:
       - key: SENTRY_DSN
         sync: false
 
-  - type: worker
-    name: deskops-thumbnail-worker
-    runtime: node
-    rootDir: server
-    plan: free
-    buildCommand: npm ci && npx prisma generate && npm run build
-    startCommand: npm run worker:prod
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        sync: false
-      - key: REDIS_URL
-        sync: false
-
   - type: web
     name: deskops-client
     runtime: static
@@ -47,6 +36,8 @@ services:
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: VITE_API_URL
         sync: false
       - key: VITE_SENTRY_DSN
