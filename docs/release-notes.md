@@ -3,7 +3,10 @@
 **Release Tag:** `v1.0.0`  
 **Release Date:** 5 December 2026  
 **Programme:** LogicVeda Technologies — Batch 1.1 (Team 6)  
-**Client Model:** Greenfield Facilities (Base) + Harrowfield Homes Trust (Assigned Client Rule)
+**Client Model:** Greenfield Facilities (Base) + Harrowfield Homes Trust (Assigned Client Rule)  
+**Production Frontend URL:** https://deskops-client.onrender.com  
+**Production API URL:** https://deskops-api-chcg.onrender.com  
+**Live OpenAPI Docs:** https://deskops-api-chcg.onrender.com/docs
 
 ---
 
