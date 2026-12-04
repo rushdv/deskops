@@ -4,6 +4,7 @@ import prisma from '../lib/prisma.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
+import { emitTicketEvent } from '../lib/socket.js';
 
 export interface CreateTicketDTO {
   propertyId: string;
@@ -96,10 +97,22 @@ export class TicketService {
       });
 
       return ticket;
+    }).then((ticket) => {
+      emitTicketEvent(tenant.organisationId, ticket.id, 'ticket:created', {
+        ticketId: ticket.id,
+        ticketNumber: ticket.ticketNumber,
+        status: ticket.status,
+        priority: ticket.priority,
+      });
+      return ticket;
     });
   }
 
-  static async listTickets(tenant: TenantContext, user: UserSessionPayload) {
+  static async listTickets(
+    tenant: TenantContext,
+    user: UserSessionPayload,
+    options?: { cursor?: string; limit?: number; status?: TicketStatus }
+  ) {
     const where: Prisma.TicketWhereInput = {
       organisationId: tenant.organisationId,
     };
@@ -111,9 +124,17 @@ export class TicketService {
       where.assignedTechnicianId = user.userId;
     }
 
+    if (options?.status) {
+      where.status = options.status;
+    }
+
+    const take = options?.limit ? Math.min(Math.max(options.limit, 1), 100) : undefined;
+
     return prisma.ticket.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      ...(take ? { take } : {}),
+      ...(options?.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
       include: {
         property: { select: { id: true, name: true, code: true } },
         unit: { select: { id: true, unitNumber: true } },
@@ -206,6 +227,14 @@ export class TicketService {
       });
 
       return updated;
+    }).then((updated) => {
+      emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
+        ticketId: updated.id,
+        status: updated.status,
+        priority: updated.priority,
+        assignedTechnicianId: updated.assignedTechnicianId,
+      });
+      return updated;
     });
   }
 
@@ -287,6 +316,14 @@ export class TicketService {
         },
       });
 
+      return updated;
+    }).then((updated) => {
+      emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
+        ticketId: updated.id,
+        status: updated.status,
+        priority: updated.priority,
+        assignedTechnicianId: updated.assignedTechnicianId,
+      });
       return updated;
     });
   }
@@ -384,6 +421,14 @@ export class TicketService {
         },
       });
 
+      return updated;
+    }).then((updated) => {
+      emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
+        ticketId: updated.id,
+        status: updated.status,
+        priority: updated.priority,
+        assignedTechnicianId: updated.assignedTechnicianId,
+      });
       return updated;
     });
   }
@@ -515,6 +560,12 @@ export class TicketService {
         primaryTicket: updatedPrimary,
         duplicateTicket: closedDuplicate,
       };
+    }).then((result) => {
+      emitTicketEvent(tenant.organisationId, result.primaryTicket.id, 'ticket:merged', {
+        primaryTicketId: result.primaryTicket.id,
+        duplicateTicketId: result.duplicateTicket.id,
+      });
+      return result;
     });
   }
 }
