@@ -13,13 +13,13 @@
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "seed": "prisma db seed",
+    "seed": "NODE_PATH=./node_modules prisma db seed",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.include='src/services/**'",
     "test:watch": "vitest"
   },
   "prisma": {
-    "seed": "NODE_PATH=./node_modules tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1175.0",
