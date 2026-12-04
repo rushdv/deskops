@@ -1,7 +1,9 @@
-import { TicketStatus, TicketPriority, TicketEventType, RoleName, Prisma } from '@prisma/client';
+import crypto from 'crypto';
+import { TicketStatus, TicketPriority, TicketEventType, RoleName, TechTradeSkill, Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
+import { RuleInterceptor } from './ruleInterceptor.js';
 
 export interface CreateTicketDTO {
   propertyId: string;
@@ -18,12 +20,13 @@ export interface TriageTicketDTO {
 }
 
 export class TicketService {
-  // Generate ticket number format e.g. TICK-10026
+  // Generate collision-safe ticket number format e.g. TICK-10026-A4F2
   private static async generateTicketNumber(organisationId: string): Promise<string> {
     const count = await prisma.ticket.count({
       where: { organisationId },
     });
-    return `TICK-${10000 + count + 1}`;
+    const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+    return `TICK-${10000 + count + 1}-${suffix}`;
   }
 
   static async createTicket(
@@ -44,6 +47,13 @@ export class TicketService {
       throw new Error('Selected property or unit not found in your organisation.');
     }
 
+    const ruleResult = RuleInterceptor.applyCreationRules({
+      title: dto.title,
+      description: dto.description,
+      category: dto.category,
+      priority: dto.priority,
+    });
+
     const ticketNumber = await this.generateTicketNumber(tenant.organisationId);
 
     return prisma.$transaction(async (tx) => {
@@ -57,7 +67,7 @@ export class TicketService {
           title: dto.title,
           description: dto.description,
           category: dto.category,
-          priority: dto.priority || TicketPriority.MEDIUM,
+          priority: ruleResult.modifiedPriority,
           status: TicketStatus.NEW,
         },
         include: {
@@ -78,7 +88,9 @@ export class TicketService {
           toStatus: TicketStatus.NEW,
           metadata: {
             reason: 'Ticket created',
-            initialPriority: ticket.priority,
+            initialPriority: dto.priority || TicketPriority.MEDIUM,
+            evaluatedPriority: ruleResult.modifiedPriority,
+            appliedRules: ruleResult.appliedRules,
           },
         },
       });
@@ -235,12 +247,28 @@ export class TicketService {
     }
 
     return prisma.$transaction(async (tx) => {
-      const updated = await tx.ticket.update({
-        where: { id: ticketId },
+      // Atomic conditional update to prevent race conditions (NFR-03, AC-1.2)
+      // Only a ticket currently in TRIAGED status can transition to ASSIGNED
+      const updateResult = await tx.ticket.updateMany({
+        where: {
+          id: ticketId,
+          organisationId: tenant.organisationId,
+          status: TicketStatus.TRIAGED,
+        },
         data: {
           assignedTechnicianId,
           status: TicketStatus.ASSIGNED,
         },
+      });
+
+      if (updateResult.count === 0) {
+        throw new Error(
+          'ERR_ILLEGAL_STATE_TRANSITION: Ticket cannot be assigned. It is either already assigned, closed, or not in TRIAGED status.'
+        );
+      }
+
+      const updated = await tx.ticket.findUniqueOrThrow({
+        where: { id: ticketId },
         include: { property: true, unit: true, assignedTechnician: true },
       });
 
@@ -250,7 +278,7 @@ export class TicketService {
           ticketId: ticket.id,
           actorId: user.userId,
           eventType: TicketEventType.ASSIGNMENT,
-          fromStatus: ticket.status,
+          fromStatus: TicketStatus.TRIAGED,
           toStatus: TicketStatus.ASSIGNED,
           metadata: {
             assignedTechnicianId,
@@ -292,6 +320,39 @@ export class TicketService {
       ticket.organisation.reopenWindowHours
     );
 
+    // Client-specific rule (FR-1.08 / AC-1.5 — Harrowfield Homes Trust):
+    // Damp, gas, or electrical hazard tickets must be assigned to a technician
+    // with the 'HAZARD' skill before moving to IN_PROGRESS.
+    if (
+      targetStatus === TicketStatus.IN_PROGRESS &&
+      RuleInterceptor.isHazardTicket({
+        title: ticket.title,
+        description: ticket.description,
+        category: ticket.category,
+      })
+    ) {
+      if (!ticket.assignedTechnicianId) {
+        throw new Error(
+          'ERR_HAZARD_SKILL_REQUIRED: Hazard tickets must be assigned to a technician with the HAZARD skill before moving to IN_PROGRESS.'
+        );
+      }
+
+      const techProfile = await prisma.technicianProfile.findFirst({
+        where: {
+          userId: ticket.assignedTechnicianId,
+          organisationId: tenant.organisationId,
+        },
+        include: { skills: true },
+      });
+
+      const hasHazardSkill = techProfile?.skills.some((s) => s.skill === TechTradeSkill.HAZARD) ?? false;
+      if (!hasHazardSkill) {
+        throw new Error(
+          'ERR_HAZARD_SKILL_REQUIRED: Assigned technician lacks the required HAZARD skill to start work on damp, gas, or electrical hazard tickets.'
+        );
+      }
+    }
+
     const updateData: Prisma.TicketUpdateInput = {
       status: targetStatus,
     };
@@ -324,6 +385,136 @@ export class TicketService {
       });
 
       return updated;
+    });
+  }
+
+  /**
+   * CR-1: Duplicate Ticket Merge (AC-1.4)
+   * Merges a duplicate ticket into a primary ticket within the same tenant.
+   * Reassociates comments and watchers, closes the duplicate, and records TICKET_MERGED events.
+   */
+  static async mergeTickets(
+    tenant: TenantContext,
+    user: UserSessionPayload,
+    primaryTicketId: string,
+    duplicateTicketId: string,
+    reason?: string
+  ) {
+    if (primaryTicketId === duplicateTicketId) {
+      throw new Error('ERR_VALIDATION_FAILED: Cannot merge a ticket into itself.');
+    }
+
+    // 1. Fetch both tickets and ensure tenant isolation
+    const [primaryTicket, duplicateTicket] = await Promise.all([
+      prisma.ticket.findFirst({
+        where: { id: primaryTicketId, organisationId: tenant.organisationId },
+      }),
+      prisma.ticket.findFirst({
+        where: { id: duplicateTicketId, organisationId: tenant.organisationId },
+      }),
+    ]);
+
+    if (!primaryTicket) {
+      throw new Error('Primary ticket not found in your organisation.');
+    }
+
+    if (!duplicateTicket) {
+      throw new Error('Duplicate ticket not found in your organisation.');
+    }
+
+    if (duplicateTicket.status === TicketStatus.CLOSED) {
+      throw new Error('ERR_ILLEGAL_STATE_TRANSITION: Duplicate ticket is already CLOSED.');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      // 2. Reassociate all comments from duplicate ticket to primary ticket
+      await tx.comment.updateMany({
+        where: { ticketId: duplicateTicketId },
+        data: { ticketId: primaryTicketId },
+      });
+
+      // 3. Reassociate watchers (avoiding unique constraint collision)
+      const duplicateWatchers = await tx.watcher.findMany({
+        where: { ticketId: duplicateTicketId },
+      });
+      const primaryWatchers = await tx.watcher.findMany({
+        where: { ticketId: primaryTicketId },
+      });
+      const primaryWatcherUserIds = new Set(primaryWatchers.map((w) => w.userId));
+
+      for (const dw of duplicateWatchers) {
+        if (!primaryWatcherUserIds.has(dw.userId)) {
+          await tx.watcher.create({
+            data: {
+              organisationId: tenant.organisationId,
+              ticketId: primaryTicketId,
+              userId: dw.userId,
+            },
+          });
+        }
+      }
+
+      // Remove old watchers from duplicate ticket
+      await tx.watcher.deleteMany({
+        where: { ticketId: duplicateTicketId },
+      });
+
+      // 4. Close duplicate ticket
+      const closedDuplicate = await tx.ticket.update({
+        where: { id: duplicateTicketId },
+        data: {
+          status: TicketStatus.CLOSED,
+          closedAt: new Date(),
+        },
+      });
+
+      // 5. Append immutable TICKET_MERGED events on both tickets (AC-1.4)
+      await tx.ticketEvent.create({
+        data: {
+          organisationId: tenant.organisationId,
+          ticketId: duplicateTicketId,
+          actorId: user.userId,
+          eventType: TicketEventType.TICKET_MERGED,
+          fromStatus: duplicateTicket.status,
+          toStatus: TicketStatus.CLOSED,
+          metadata: {
+            mergedIntoTicketId: primaryTicket.id,
+            mergedIntoTicketNumber: primaryTicket.ticketNumber,
+            reason: reason || 'Merged as duplicate',
+          },
+        },
+      });
+
+      await tx.ticketEvent.create({
+        data: {
+          organisationId: tenant.organisationId,
+          ticketId: primaryTicketId,
+          actorId: user.userId,
+          eventType: TicketEventType.TICKET_MERGED,
+          metadata: {
+            mergedDuplicateTicketId: duplicateTicket.id,
+            mergedDuplicateTicketNumber: duplicateTicket.ticketNumber,
+            reason: reason || 'Merged duplicate ticket into this ticket',
+          },
+        },
+      });
+
+      // 6. Return primary ticket with full relations
+      const updatedPrimary = await tx.ticket.findUniqueOrThrow({
+        where: { id: primaryTicketId },
+        include: {
+          property: true,
+          unit: true,
+          assignedTechnician: true,
+          comments: { orderBy: { createdAt: 'asc' } },
+          events: { orderBy: { createdAt: 'asc' } },
+        },
+      });
+
+      return {
+        primaryTicket: updatedPrimary,
+        duplicateTicket: closedDuplicate,
+      };
     });
   }
 }

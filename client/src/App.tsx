@@ -377,24 +377,30 @@ export const App: React.FC = () => {
               {currentUser?.role === 'ORGANISATION_ADMIN' && 'Admin Service Desk & Triage'}
               {currentUser?.role === 'TECHNICIAN' && 'Technician Workbench'}
               {currentUser?.role === 'RESIDENT' && 'Resident Maintenance Portal'}
+              {!currentUser && 'DeskOps Service Desk'}
             </h2>
             <p style={{ margin: '0.25rem 0 0 0', color: '#64748b', fontSize: '0.875rem' }}>
-              Logged in as <strong>{currentUser?.name}</strong> ({currentUser?.role}) &bull; Tenant: Greenfield Facilities
+              {currentUser ? (
+                <>Logged in as <strong>{currentUser.name}</strong> ({currentUser.role}) &bull; Tenant: Greenfield Facilities</>
+              ) : (
+                <>Please start backend on port 5000 (<code>cd server && npm run dev</code>) and click a user above to load tickets.</>
+              )}
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <button
               onClick={refreshData}
-              disabled={loading}
+              disabled={loading || !currentUser}
               style={{
                 padding: '0.5rem 1rem',
                 backgroundColor: '#ffffff',
                 border: '1px solid #cbd5e1',
                 borderRadius: '6px',
-                cursor: 'pointer',
+                cursor: currentUser ? 'pointer' : 'not-allowed',
                 fontWeight: 600,
                 fontSize: '0.875rem',
+                opacity: currentUser ? 1 : 0.6,
               }}
             >
               🔄 Refresh
@@ -427,7 +433,32 @@ export const App: React.FC = () => {
           boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1)',
           overflow: 'hidden',
         }}>
-          {tickets.length === 0 ? (
+          {!currentUser ? (
+            <div style={{ padding: '3.5rem 2rem', textAlign: 'center', color: '#475569' }}>
+              <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🏢</div>
+              <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.25rem', color: '#1e293b' }}>Backend Server Not Connected</h3>
+              <p style={{ color: '#64748b', maxWidth: '520px', margin: '0 auto 1.5rem auto', lineHeight: 1.5, fontSize: '0.875rem' }}>
+                The frontend could not connect to <strong>http://localhost:5000</strong>. Run <code>cd server && npm run dev</code> in a terminal to start the API, then click one of the demo users at the top.
+              </p>
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+                <button
+                  onClick={() => loginAs('admin@greenfield.com')}
+                  style={{
+                    padding: '0.5rem 1.25rem',
+                    backgroundColor: '#2563eb',
+                    color: '#ffffff',
+                    borderRadius: '6px',
+                    border: 'none',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontSize: '0.875rem',
+                  }}
+                >
+                  👤 Login as Alice Admin
+                </button>
+              </div>
+            </div>
+          ) : tickets.length === 0 ? (
             <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
               No tickets found for this persona.
             </div>

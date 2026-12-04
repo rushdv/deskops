@@ -60,6 +60,7 @@ enum TechTradeSkill {
   CARPENTRY
   LOCKSMITH
   GENERAL_MAINTENANCE
+  HAZARD
 }
 
 // -----------------------------------------------------------------------------
