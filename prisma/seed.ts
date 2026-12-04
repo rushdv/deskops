@@ -246,6 +246,64 @@ async function main() {
     },
   });
 
+  await prisma.technicianSkill.upsert({
+    where: {
+      technicianId_skill: {
+        technicianId: techProfile.id,
+        skill: TechTradeSkill.HAZARD,
+      },
+    },
+    update: {},
+    create: {
+      technicianId: techProfile.id,
+      skill: TechTradeSkill.HAZARD,
+    },
+  });
+
+  // Second Technician (without HAZARD skill) for AC-1.5 verification & demo
+  const tech2User = await prisma.user.upsert({
+    where: {
+      organisationId_email: {
+        organisationId: org.id,
+        email: 'tech2@greenfield.com',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: org.id,
+      email: 'tech2@greenfield.com',
+      passwordHash: defaultPassword,
+      name: 'Charlie General Tech',
+      roleId: techRole.id,
+      isActive: true,
+    },
+  });
+
+  const tech2Profile = await prisma.technicianProfile.upsert({
+    where: { userId: tech2User.id },
+    update: {},
+    create: {
+      organisationId: org.id,
+      userId: tech2User.id,
+      phone: '+1-555-0299',
+      maxActiveTickets: 5,
+    },
+  });
+
+  await prisma.technicianSkill.upsert({
+    where: {
+      technicianId_skill: {
+        technicianId: tech2Profile.id,
+        skill: TechTradeSkill.CARPENTRY,
+      },
+    },
+    update: {},
+    create: {
+      technicianId: tech2Profile.id,
+      skill: TechTradeSkill.CARPENTRY,
+    },
+  });
+
   // Coverage
   await prisma.propertyTechnicianCoverage.upsert({
     where: {

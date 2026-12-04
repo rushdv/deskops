@@ -1,4 +1,5 @@
-import { TicketStatus, TicketPriority, TicketEventType, RoleName, Prisma } from '@prisma/client';
+import crypto from 'crypto';
+import { TicketStatus, TicketPriority, TicketEventType, RoleName, TechTradeSkill, Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
@@ -19,12 +20,13 @@ export interface TriageTicketDTO {
 }
 
 export class TicketService {
-  // Generate ticket number format e.g. TICK-10026
+  // Generate collision-safe ticket number format e.g. TICK-10026-A4F2
   private static async generateTicketNumber(organisationId: string): Promise<string> {
     const count = await prisma.ticket.count({
       where: { organisationId },
     });
-    return `TICK-${10000 + count + 1}`;
+    const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+    return `TICK-${10000 + count + 1}-${suffix}`;
   }
 
   static async createTicket(
@@ -317,6 +319,39 @@ export class TicketService {
       ticket.resolvedAt,
       ticket.organisation.reopenWindowHours
     );
+
+    // Client-specific rule (FR-1.08 / AC-1.5 — Harrowfield Homes Trust):
+    // Damp, gas, or electrical hazard tickets must be assigned to a technician
+    // with the 'HAZARD' skill before moving to IN_PROGRESS.
+    if (
+      targetStatus === TicketStatus.IN_PROGRESS &&
+      RuleInterceptor.isHazardTicket({
+        title: ticket.title,
+        description: ticket.description,
+        category: ticket.category,
+      })
+    ) {
+      if (!ticket.assignedTechnicianId) {
+        throw new Error(
+          'ERR_HAZARD_SKILL_REQUIRED: Hazard tickets must be assigned to a technician with the HAZARD skill before moving to IN_PROGRESS.'
+        );
+      }
+
+      const techProfile = await prisma.technicianProfile.findFirst({
+        where: {
+          userId: ticket.assignedTechnicianId,
+          organisationId: tenant.organisationId,
+        },
+        include: { skills: true },
+      });
+
+      const hasHazardSkill = techProfile?.skills.some((s) => s.skill === TechTradeSkill.HAZARD) ?? false;
+      if (!hasHazardSkill) {
+        throw new Error(
+          'ERR_HAZARD_SKILL_REQUIRED: Assigned technician lacks the required HAZARD skill to start work on damp, gas, or electrical hazard tickets.'
+        );
+      }
+    }
 
     const updateData: Prisma.TicketUpdateInput = {
       status: targetStatus,

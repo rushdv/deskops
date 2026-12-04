@@ -500,15 +500,12 @@ Allows residents to log and reply to tickets using their standard email clients 
 - **Enforcement:** The repository query for comments dynamically appends `visibility = 'PUBLIC'` whenever `req.user.role === 'RESIDENT'`.
 
 ### 9.5 FR-1.08 Client-Specific Rule (AC-1.5)
-- **Designation:** *Client-specific rule: TBD — to be confirmed from the LogicVeda Team Workspace.*
-- **Placeholder Architecture:**
-  The ticket processing pipeline includes an extensible rule interceptor:
-  ```typescript
-  export interface TicketRuleInterceptor {
-    execute(context: TicketTransitionContext): Promise<void>;
-  }
-  ```
-  Once the assigned client rule (e.g., auto-escalation of VIP units, mandatory secondary technician approval for electrical work, or automated weekend triage) is confirmed from the team workspace, it will be encapsulated as an isolated service module in `server/src/services/rules/` and covered by dedicated Vitest unit and integration suites to satisfy Acceptance Criterion AC-1.5.
+- **Confirmed Client Rule (Harrowfield Homes Trust / Priya Lansdowne):**
+  > *"Any ticket for damp, gas, or electrical hazards is automatically marked as high priority (elevated to URGENT), and must be assigned to a technician possessing the 'hazard' skill before transitioning to IN_PROGRESS."*
+- **Implementation & Enforcement Location:**
+  Enforced directly in the ticket creation and lifecycle pipeline via [`RuleInterceptor`](file:///run/media/aevum7/Lab/Dev-Stack/Logic%20Veda/deskops/server/src/services/ruleInterceptor.ts) (`server/src/services/ruleInterceptor.ts`) and checked during dispatch in [`ticket.service.ts`](file:///run/media/aevum7/Lab/Dev-Stack/Logic%20Veda/deskops/server/src/services/ticket.service.ts).
+- **Automated Test Suite:**
+  Covered under dedicated Vitest test suite [`server/tests/ruleInterceptor.test.ts`](file:///run/media/aevum7/Lab/Dev-Stack/Logic%20Veda/deskops/server/tests/ruleInterceptor.test.ts) satisfying Acceptance Criterion AC-1.5 and passing in CI.
 
 ### 9.6 CR-1: Duplicate Ticket Merge Flow (AC-1.4)
 When multiple residents or staff raise separate tickets for the same underlying building incident (e.g., main pipe burst affecting multiple units), administrators can merge the duplicate ticket into the canonical primary ticket.
