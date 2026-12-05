@@ -1,5 +1,6 @@
-import { TicketStatus, TicketPriority, TicketEventType, RoleName, Prisma } from '@prisma/client';
+﻿import { TicketStatus, TicketPriority, TicketEventType, RoleName, Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
+import { emitTicketEvent } from '../lib/socket.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
@@ -483,3 +484,4 @@ export class TicketService {
     });
   }
 }
+

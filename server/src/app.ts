@@ -1,4 +1,4 @@
-import express, { Express } from 'express';
+﻿import express, { Express } from 'express';
 import cors from 'cors';
 import { config } from './config/index.js';
 import healthRoutes from './routes/health.routes.js';
@@ -48,3 +48,4 @@ app.get('/docs.json', (_req, res) => {
 app.use(errorHandler);
 
 export default app;
+

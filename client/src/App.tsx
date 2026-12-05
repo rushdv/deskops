@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { api, setAuthToken } from './services/api.service';
+import { useRealtimeTickets } from './hooks/useRealtimeTickets';
 import { Ticket, TicketComment, CommentVisibility, Property, TechnicianSummary, UserSession, TicketStatus, TicketPriority } from './types';
 //import { Ticket, Property, TechnicianSummary, UserSession, TicketStatus, TicketPriority } from './types';
 
@@ -89,6 +90,20 @@ export const App: React.FC = () => {
       console.error('Failed to refresh data', err);
     }
   };
+
+  useRealtimeTickets({
+    enabled: Boolean(currentUser),
+    activeTicketId: commentsModalTicket?.id ?? null,
+    onTicketUpdated: () => {
+      void refreshData();
+    },
+    onCommentAdded: (ticketId) => {
+      void refreshData();
+      if (commentsModalTicket && (!ticketId || ticketId === commentsModalTicket.id)) {
+        void api.getTicketComments(commentsModalTicket.id).then(setTicketComments).catch(() => {});
+      }
+    },
+  });
 
   // Initial check or default login
   useEffect(() => {
@@ -298,7 +313,7 @@ export const App: React.FC = () => {
               fontSize: '0.75rem',
             }}
           >
-            👤 Alice Admin
+            ðŸ‘¤ Alice Admin
           </button>
           <button
             onClick={() => loginAs('tech@greenfield.com')}
@@ -313,7 +328,7 @@ export const App: React.FC = () => {
               fontSize: '0.75rem',
             }}
           >
-            🛠️ Bob Technician
+            ðŸ› ï¸ Bob Technician
           </button>
           <button
             onClick={() => loginAs('resident@greenfield.com')}
@@ -328,7 +343,7 @@ export const App: React.FC = () => {
               fontSize: '0.75rem',
             }}
           >
-            🏠 Rachel Resident
+            ðŸ  Rachel Resident
           </button>
           {currentUser && (
             <button
@@ -397,7 +412,7 @@ export const App: React.FC = () => {
                 fontSize: '0.875rem',
               }}
             >
-              🔄 Refresh
+              ðŸ”„ Refresh
             </button>
             {(currentUser?.role === 'RESIDENT' || currentUser?.role === 'ORGANISATION_ADMIN') && (
               <button
@@ -467,7 +482,7 @@ export const App: React.FC = () => {
                     </td>
                     <td style={{ padding: '1rem', color: '#334155' }}>
                       {t.assignedTechnician ? (
-                        <span style={{ fontWeight: 500 }}>🛠️ {t.assignedTechnician.name}</span>
+                        <span style={{ fontWeight: 500 }}>ðŸ› ï¸ {t.assignedTechnician.name}</span>
                       ) : (
                         <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Unassigned</span>
                       )}
@@ -643,7 +658,7 @@ export const App: React.FC = () => {
       cursor: 'pointer',
     }}
   >
-    💬 Comments
+    ðŸ’¬ Comments
   </button>
                         {/* Timeline Audit Viewer */}
                         <button
@@ -659,7 +674,7 @@ export const App: React.FC = () => {
                             cursor: 'pointer',
                           }}
                         >
-                          📜 Timeline
+                          ðŸ“œ Timeline
                         </button>
                       </div>
                     </td>
@@ -943,7 +958,7 @@ export const App: React.FC = () => {
                   </div>
                   <div style={{ fontWeight: 600, fontSize: '0.875rem', marginTop: '0.2rem' }}>
                     {ev.eventType}
-                    {ev.fromStatus && ev.toStatus && ` (${ev.fromStatus} → ${ev.toStatus})`}
+                    {ev.fromStatus && ev.toStatus && ` (${ev.fromStatus} â†’ ${ev.toStatus})`}
                   </div>
                   {ev.metadata && (
                     <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.25rem', backgroundColor: '#f1f5f9', padding: '0.4rem', borderRadius: '4px' }}>
@@ -1135,3 +1150,4 @@ const secondaryBtnStyle: React.CSSProperties = {
 };
 
 export default App;
+
