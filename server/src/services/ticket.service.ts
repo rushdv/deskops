@@ -1,10 +1,10 @@
-import crypto from 'crypto';
+﻿import crypto from 'crypto';
 import { TicketStatus, TicketPriority, TicketEventType, RoleName, TechTradeSkill, Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
+import { emitTicketEvent } from '../lib/socket.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
-import { emitTicketEvent } from '../lib/socket.js';
 
 export interface CreateTicketDTO {
   propertyId: string;
@@ -357,7 +357,7 @@ export class TicketService {
       ticket.organisation.reopenWindowHours
     );
 
-    // Client-specific rule (FR-1.08 / AC-1.5 — Harrowfield Homes Trust):
+    // Client-specific rule (FR-1.08 / AC-1.5 â€” Harrowfield Homes Trust):
     // Damp, gas, or electrical hazard tickets must be assigned to a technician
     // with the 'HAZARD' skill before moving to IN_PROGRESS.
     if (
@@ -569,3 +569,5 @@ export class TicketService {
     });
   }
 }
+
+

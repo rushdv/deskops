@@ -1,7 +1,7 @@
 ﻿import { CommentVisibility, RoleName, TicketEventType } from '@prisma/client';
 import prisma from '../lib/prisma.js';
-import { TenantContext, UserSessionPayload } from '../types/auth.js';
 import { emitTicketEvent } from '../lib/socket.js';
+import { TenantContext, UserSessionPayload } from '../types/auth.js';
 
 export interface CreateCommentDTO {
   content: string;
@@ -132,3 +132,4 @@ export class CommentService {
     });
   }
 }
+

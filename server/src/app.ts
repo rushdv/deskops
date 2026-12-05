@@ -1,4 +1,4 @@
-import express, { Express } from 'express';
+﻿import express, { Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -83,3 +83,4 @@ app.get('/docs.json', (_req, res) => {
 app.use(errorHandler);
 
 export default app;
+
