@@ -1,23 +1,48 @@
 ﻿import express, { Express } from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import { config } from './config/index.js';
+import { requestLogger } from './lib/logger.js';
+import { initBackendSentry } from './lib/sentry.js';
 import healthRoutes from './routes/health.routes.js';
+import { getReady } from './controllers/health.controller.js';
+import adminRoutes from './routes/admin.routes.js';
+import { authenticate } from './middleware/auth.middleware.js';
+import { resolveTenant } from './middleware/tenant.middleware.js';
+import { requireRoles } from './middleware/rbac.middleware.js';
+import { getAnalyticsSummary } from './controllers/admin.controller.js';
+import { RoleName } from '@prisma/client';
 import { errorHandler } from './middleware/errorHandler.js';
+
+initBackendSentry();
 
 const app: Express = express();
 
-// Global Middlewares
+// Security & Observability Middlewares (NFR-07, NFR-08)
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(
+  rateLimit({
+    windowMs: 60 * 1000,
+    max: process.env.NODE_ENV === 'production' ? 200 : 2000,
+    standardHeaders: true,
+    legacyHeaders: false,
+  })
+);
+app.use(requestLogger);
 app.use(cors({
   origin: config.clientUrl,
   credentials: true,
 }));
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 // Routes
-// Simple health endpoint required: GET /health
+// Simple health & readiness endpoints required: GET /health, GET /ready (NFR-06)
 app.use('/health', healthRoutes);
+app.get('/ready', getReady);
 // Also support under apiPrefix for standard routing
 app.use(`${config.apiPrefix}/health`, healthRoutes);
+app.get(`${config.apiPrefix}/ready`, getReady);
 
 // Auth Routes: /api/v1/auth
 import authRoutes from './routes/auth.routes.js';
@@ -34,6 +59,16 @@ app.use(`${config.apiPrefix}/properties`, propertyRoutes);
 // Attachment Routes: /api/v1/attachments
 import attachmentRoutes from './routes/attachment.routes.js';
 app.use(`${config.apiPrefix}/attachments`, attachmentRoutes);
+
+// Admin Routes: /api/v1/admin (Audit, DLQ, Analytics)
+app.use(`${config.apiPrefix}/admin`, adminRoutes);
+app.get(
+  `${config.apiPrefix}/analytics/summary`,
+  authenticate,
+  resolveTenant,
+  requireRoles([RoleName.ORGANISATION_ADMIN]),
+  getAnalyticsSummary
+);
 
 // Interactive OpenAPI Documentation (NFR-04, D-1.4)
 import swaggerUi from 'swagger-ui-express';

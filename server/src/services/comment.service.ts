@@ -2,6 +2,7 @@
 import prisma from '../lib/prisma.js';
 import { emitTicketEvent } from '../lib/socket.js';
 import { TenantContext, UserSessionPayload } from '../types/auth.js';
+import { emitTicketEvent } from '../lib/socket.js';
 
 export interface CreateCommentDTO {
   content: string;
@@ -119,6 +120,15 @@ export class CommentService {
         },
       });
 
+      return comment;
+    }).then((comment) => {
+      emitTicketEvent(
+        tenant.organisationId,
+        ticket.id,
+        'comment:added',
+        { ticketId: ticket.id, comment },
+        comment.visibility === CommentVisibility.INTERNAL
+      );
       return comment;
     });
   }

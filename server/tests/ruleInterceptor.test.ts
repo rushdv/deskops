@@ -109,5 +109,108 @@ describe('FR-1.08 & AC-1.5: Client-Specific Business Rule Interceptor', () => {
       expect(metadata.evaluatedPriority).toBe(TicketPriority.URGENT);
       expect(Array.isArray(metadata.appliedRules)).toBe(true);
     });
+
+    it('AC-1.5: Blocks IN_PROGRESS on a damp/gas/electrical hazard ticket for a technician without HAZARD skill, and allows a technician with HAZARD skill', async () => {
+      const adminLogin = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'admin@greenfield.com', password: 'Password123!' });
+      expect(adminLogin.status).toBe(200);
+      const adminToken = adminLogin.body.data.accessToken;
+
+      const techHazardLogin = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'tech@greenfield.com', password: 'Password123!' });
+      expect(techHazardLogin.status).toBe(200);
+      const techHazardToken = techHazardLogin.body.data.accessToken;
+      const techHazardId = techHazardLogin.body.data.user.userId;
+
+      const techNonHazardLogin = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'tech2@greenfield.com', password: 'Password123!' });
+      expect(techNonHazardLogin.status).toBe(200);
+      const techNonHazardToken = techNonHazardLogin.body.data.accessToken;
+      const techNonHazardId = techNonHazardLogin.body.data.user.userId;
+
+      // 1. Create a damp hazard ticket
+      const create1 = await request(app)
+        .post('/api/v1/tickets')
+        .set('Authorization', `Bearer ${residentToken}`)
+        .send({
+          propertyId,
+          unitId,
+          title: 'Severe damp spreading on bedroom wall',
+          description: 'Damp patch growing rapidly behind the radiator.',
+          category: 'Maintenance',
+          priority: TicketPriority.LOW,
+        });
+      expect(create1.status).toBe(201);
+      const blockedTicketId = create1.body.data.id;
+      expect(create1.body.data.priority).toBe(TicketPriority.URGENT);
+
+      // Triage & assign to non-hazard technician
+      await request(app)
+        .patch(`/api/v1/tickets/${blockedTicketId}/triage`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ category: 'Maintenance', priority: TicketPriority.URGENT })
+        .expect(200);
+
+      await request(app)
+        .patch(`/api/v1/tickets/${blockedTicketId}/assign`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ assignedTechnicianId: techNonHazardId })
+        .expect(200);
+
+      // Attempt IN_PROGRESS as non-hazard technician -> must be rejected with 422 ERR_HAZARD_SKILL_REQUIRED
+      const blockedTransition = await request(app)
+        .patch(`/api/v1/tickets/${blockedTicketId}/status`)
+        .set('Authorization', `Bearer ${techNonHazardToken}`)
+        .send({ status: 'IN_PROGRESS', notes: 'Attempting to start hazard work without training' });
+
+      expect(blockedTransition.status).toBe(422);
+      expect(blockedTransition.body.success).toBe(false);
+      expect(blockedTransition.body.error.code).toBe('ERR_HAZARD_SKILL_REQUIRED');
+
+      // 2. Create another hazard ticket and assign to HAZARD-skilled technician
+      const create2 = await request(app)
+        .post('/api/v1/tickets')
+        .set('Authorization', `Bearer ${residentToken}`)
+        .send({
+          propertyId,
+          unitId,
+          title: 'Gas smell in utility closet',
+          description: 'Possible gas leak near boiler pipe.',
+          category: 'Gas',
+          priority: TicketPriority.MEDIUM,
+        });
+      expect(create2.status).toBe(201);
+      const allowedTicketId = create2.body.data.id;
+      expect(create2.body.data.priority).toBe(TicketPriority.URGENT);
+
+      await request(app)
+        .patch(`/api/v1/tickets/${allowedTicketId}/triage`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ category: 'Gas', priority: TicketPriority.URGENT })
+        .expect(200);
+
+      await request(app)
+        .patch(`/api/v1/tickets/${allowedTicketId}/assign`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ assignedTechnicianId: techHazardId })
+        .expect(200);
+
+      // Attempt IN_PROGRESS as HAZARD-skilled technician -> succeeds
+      const allowedTransition = await request(app)
+        .patch(`/api/v1/tickets/${allowedTicketId}/status`)
+        .set('Authorization', `Bearer ${techHazardToken}`)
+        .send({ status: 'IN_PROGRESS', notes: 'Certified hazard technician starting inspection' });
+
+      expect(allowedTransition.status).toBe(200);
+      expect(allowedTransition.body.success).toBe(true);
+      expect(allowedTransition.body.data.status).toBe('IN_PROGRESS');
+
+      // Cleanup
+      await prisma.ticketEvent.deleteMany({ where: { ticketId: { in: [blockedTicketId, allowedTicketId] } } });
+      await prisma.ticket.deleteMany({ where: { id: { in: [blockedTicketId, allowedTicketId] } } });
+    });
   });
 });

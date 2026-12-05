@@ -1,9 +1,11 @@
-﻿import { TicketStatus, TicketPriority, TicketEventType, RoleName, Prisma } from '@prisma/client';
+﻿import crypto from 'crypto';
+import { TicketStatus, TicketPriority, TicketEventType, RoleName, TechTradeSkill, Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { emitTicketEvent } from '../lib/socket.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
+import { emitTicketEvent } from '../lib/socket.js';
 
 export interface CreateTicketDTO {
   propertyId: string;
@@ -20,12 +22,13 @@ export interface TriageTicketDTO {
 }
 
 export class TicketService {
-  // Generate ticket number format e.g. TICK-10026
+  // Generate collision-safe ticket number format e.g. TICK-10026-A4F2
   private static async generateTicketNumber(organisationId: string): Promise<string> {
     const count = await prisma.ticket.count({
       where: { organisationId },
     });
-    return `TICK-${10000 + count + 1}`;
+    const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+    return `TICK-${10000 + count + 1}-${suffix}`;
   }
 
   static async createTicket(
@@ -95,10 +98,22 @@ export class TicketService {
       });
 
       return ticket;
+    }).then((ticket) => {
+      emitTicketEvent(tenant.organisationId, ticket.id, 'ticket:created', {
+        ticketId: ticket.id,
+        ticketNumber: ticket.ticketNumber,
+        status: ticket.status,
+        priority: ticket.priority,
+      });
+      return ticket;
     });
   }
 
-  static async listTickets(tenant: TenantContext, user: UserSessionPayload) {
+  static async listTickets(
+    tenant: TenantContext,
+    user: UserSessionPayload,
+    options?: { cursor?: string; limit?: number; status?: TicketStatus }
+  ) {
     const where: Prisma.TicketWhereInput = {
       organisationId: tenant.organisationId,
     };
@@ -110,9 +125,17 @@ export class TicketService {
       where.assignedTechnicianId = user.userId;
     }
 
+    if (options?.status) {
+      where.status = options.status;
+    }
+
+    const take = options?.limit ? Math.min(Math.max(options.limit, 1), 100) : undefined;
+
     return prisma.ticket.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      ...(take ? { take } : {}),
+      ...(options?.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
       include: {
         property: { select: { id: true, name: true, code: true } },
         unit: { select: { id: true, unitNumber: true } },
@@ -205,6 +228,14 @@ export class TicketService {
       });
 
       return updated;
+    }).then((updated) => {
+      emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
+        ticketId: updated.id,
+        status: updated.status,
+        priority: updated.priority,
+        assignedTechnicianId: updated.assignedTechnicianId,
+      });
+      return updated;
     });
   }
 
@@ -287,6 +318,14 @@ export class TicketService {
       });
 
       return updated;
+    }).then((updated) => {
+      emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
+        ticketId: updated.id,
+        status: updated.status,
+        priority: updated.priority,
+        assignedTechnicianId: updated.assignedTechnicianId,
+      });
+      return updated;
     });
   }
 
@@ -319,6 +358,39 @@ export class TicketService {
       ticket.organisation.reopenWindowHours
     );
 
+    // Client-specific rule (FR-1.08 / AC-1.5 â€” Harrowfield Homes Trust):
+    // Damp, gas, or electrical hazard tickets must be assigned to a technician
+    // with the 'HAZARD' skill before moving to IN_PROGRESS.
+    if (
+      targetStatus === TicketStatus.IN_PROGRESS &&
+      RuleInterceptor.isHazardTicket({
+        title: ticket.title,
+        description: ticket.description,
+        category: ticket.category,
+      })
+    ) {
+      if (!ticket.assignedTechnicianId) {
+        throw new Error(
+          'ERR_HAZARD_SKILL_REQUIRED: Hazard tickets must be assigned to a technician with the HAZARD skill before moving to IN_PROGRESS.'
+        );
+      }
+
+      const techProfile = await prisma.technicianProfile.findFirst({
+        where: {
+          userId: ticket.assignedTechnicianId,
+          organisationId: tenant.organisationId,
+        },
+        include: { skills: true },
+      });
+
+      const hasHazardSkill = techProfile?.skills.some((s) => s.skill === TechTradeSkill.HAZARD) ?? false;
+      if (!hasHazardSkill) {
+        throw new Error(
+          'ERR_HAZARD_SKILL_REQUIRED: Assigned technician lacks the required HAZARD skill to start work on damp, gas, or electrical hazard tickets.'
+        );
+      }
+    }
+
     const updateData: Prisma.TicketUpdateInput = {
       status: targetStatus,
     };
@@ -350,6 +422,14 @@ export class TicketService {
         },
       });
 
+      return updated;
+    }).then((updated) => {
+      emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
+        ticketId: updated.id,
+        status: updated.status,
+        priority: updated.priority,
+        assignedTechnicianId: updated.assignedTechnicianId,
+      });
       return updated;
     });
   }
@@ -481,7 +561,14 @@ export class TicketService {
         primaryTicket: updatedPrimary,
         duplicateTicket: closedDuplicate,
       };
+    }).then((result) => {
+      emitTicketEvent(tenant.organisationId, result.primaryTicket.id, 'ticket:merged', {
+        primaryTicketId: result.primaryTicket.id,
+        duplicateTicketId: result.duplicateTicket.id,
+      });
+      return result;
     });
   }
 }
+
 

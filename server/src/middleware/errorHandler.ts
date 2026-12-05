@@ -1,12 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
+import { logger } from '../lib/logger.js';
+import { captureBackendException } from '../lib/sentry.js';
 
 export const errorHandler = (
   err: Error,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): void => {
-  console.error('[Unhandled Error]:', err);
+  logger.error({ err, path: req.path, method: req.method }, 'Unhandled API error');
+  captureBackendException(err, { path: req.path, method: req.method });
   res.status(500).json({
     success: false,
     error: {

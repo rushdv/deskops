@@ -51,6 +51,11 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
     const tenantRoom = `tenant:${user.organisationId}`;
     socket.join(tenantRoom);
 
+    // 1b. Staff-only room so INTERNAL comments are never broadcast to RESIDENT sockets (FR-1.06, FR-1.07)
+    if (user.role === 'ORGANISATION_ADMIN' || user.role === 'TECHNICIAN') {
+      socket.join(`tenant:${user.organisationId}:staff`);
+    }
+
     // 2. Client-managed ticket room subscriptions
     socket.on('join:ticket', (ticketId: string) => {
       if (ticketId) {
@@ -71,15 +76,20 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
 export const getIO = (): SocketIOServer | null => io;
 
 /**
- * Broadcast event safely scoped to tenant and ticket rooms (FR-1.06)
+ * Broadcast event safely scoped to tenant and ticket rooms (FR-1.06).
+ * When staffOnly is true (e.g. INTERNAL comments), emits exclusively to the staff room.
  */
 export const emitTicketEvent = (
   organisationId: string,
   ticketId: string,
   eventName: string,
-  payload: unknown
+  payload: unknown,
+  staffOnly = false
 ): void => {
-  if (io) {
+  if (!io) return;
+  if (staffOnly) {
+    io.to(`tenant:${organisationId}:staff`).emit(eventName, payload);
+  } else {
     io.to(`tenant:${organisationId}`).to(`ticket:${ticketId}`).emit(eventName, payload);
   }
 };
