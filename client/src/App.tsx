@@ -116,7 +116,7 @@ export const App: React.FC = () => {
       } catch {
         // Local dev without live S3 bucket
       }
-      await api.confirmAttachment(presigned.attachment.id);
+      await api.confirmAttachment(presigned.attachmentId);
       const list = await api.getTicketAttachments(ticketId);
       setTicketAttachments(list);
     } catch (err) {

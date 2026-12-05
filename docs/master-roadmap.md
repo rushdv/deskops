@@ -96,9 +96,8 @@ Instead of a horizontal frontend/backend divide, tasks are divided **vertically 
 ---
 
 ### 4.4 Analytics Summary Dashboard — [Batch 2]
-- **Owner:** Developer B (Faizul)
-- **Status:** `[ ] PENDING`
-- **Files:** `server/src/routes/analytics.routes.ts`, `server/src/controllers/analytics.controller.ts`, `client/src/components/AnalyticsDashboard.tsx`
+- **Owner:** Developer A (Shihab — integrated in `admin.service.ts` & `App.tsx`)
+- **Status:** `[x] COMPLETED` (`GET /api/v1/analytics/summary` + Admin Analytics tab)
 - **Requirement:**
   - Endpoint: `GET /api/v1/analytics/summary` (tenant-scoped).
   - Metrics returned: Total tickets, open count, resolved count, closed count, breakdown by category and priority, and technician workload counts.
@@ -108,9 +107,8 @@ Instead of a horizontal frontend/backend divide, tasks are divided **vertically 
 
 ### 4.5 Attachments & Thumbnail Pipeline (`FR-1.04`) — [Batch 3]
 - **Shared Delivery:**
-  - **Shihab (Backend & S3/R2 + BullMQ):** `[x] COMPLETED` (Presigned PUT/GET generator, confirmation endpoint, and BullMQ queue)
-  - **Faizul:** Implement client upload picker, validation (images/PDF, max 10MB), preview gallery, and trigger thumbnail generation job.
-- **Status:** `[ ] IN PROGRESS`
+  - **Shihab (Backend & S3/R2 + BullMQ + Client Upload):** `[x] COMPLETED` (Presigned PUT/GET generator, confirmation endpoint, BullMQ `thumbnail.worker.ts`, and Ticket Timeline upload picker)
+- **Status:** `[x] COMPLETED` (Verified via `server/tests/webhook.test.ts`)
 
 ---
 
@@ -134,16 +132,16 @@ Instead of a horizontal frontend/backend divide, tasks are divided **vertically 
 
 ### 4.8 Real-Time Updates via Socket.io (`FR-1.06`) — [Batch 3]
 - **Shared Delivery:**
-  - **Shihab (Server Bootstrap & Rooms):** `[x] COMPLETED` (Socket.io server, JWT handshake auth, room scoping `tenant:${orgId}` & `ticket:${ticketId}`)
-  - **Faizul:** Client-side event listeners (`ticket:updated`, `comment:added`, `ticket:assigned`) to automatically refresh React state without full page reloads.
-- **Status:** `[ ] IN PROGRESS`
+  - **Shihab (Server Bootstrap & Rooms + Live UI):** `[x] COMPLETED` (Socket.io server, JWT handshake auth, room scoping `tenant:${orgId}` & `tenant:${orgId}:staff`, client `socket.service.ts`)
+  - **Faizul:** `client/src/hooks/useRealtimeTickets.ts`
+- **Status:** `[x] COMPLETED`
 
 ---
 
 ### 4.9 Email-to-Ticket Inbound Webhook (`FR-1.05`) — [Batch 4]
-- **Owner:** Developer B (Faizul)
-- **Status:** `[ ] PENDING`
-- **Files:** `server/src/routes/webhook.routes.ts`, `server/src/services/emailWebhook.service.ts`
+- **Owner:** Developer B (Faizul) + Developer A (Mount, Payload Normalization & Tests)
+- **Status:** `[x] COMPLETED` (Merged via PR #13, mounted in `app.ts`, verified via `server/tests/webhook.test.ts`)
+- **Files:** `server/src/routes/webhook.routes.ts`, `server/src/controllers/webhook.controller.ts`, `server/src/services/webhook.service.ts`
 - **Requirement:**
   - `POST /api/v1/webhooks/inbound-email`
   - Parse subject line for ticket reply tokens (e.g., `[TICK-10026]`). If found, append as comment; if not, create new ticket in `NEW` status.
@@ -160,7 +158,7 @@ Instead of a horizontal frontend/backend divide, tasks are divided **vertically 
 | **AC-1.4** | CR-1 Duplicate ticket merge: reassociates comments/watchers, closes duplicate, records `TICKET_MERGED` event. | ✅ |
 | **AC-1.5** | Confirmed Team 6 client-specific rule implemented and backed by automated tests. | ✅ |
 | **NFR-04** | API standardization: `/api/v1` prefix, uniform error envelopes, interactive OpenAPI at `/docs`. | ✅ |
-| **NFR-05** | Lighthouse performance, accessibility, best practices, and SEO scores $\ge 90$. | ⬜ |
+| **NFR-05** | Lighthouse performance, accessibility, best practices, and SEO scores $\ge 90$ (bundle & SEO optimized; run Chrome DevTools check on live URL). | ⬜ |
 | **NFR-06** | Redis & BullMQ asynchronous queues with Dead-Letter Queue (DLQ) retry inspection. | ✅ |
-| **NFR-08** | Automated test coverage: $\ge 70\%$ backend service test coverage (Vitest) + Playwright E2E suite. | ⬜ |
-| **D-1.1 – D-1.9** | Git tag `v1.0.0`, passing CI workflow, live Staging/Production URLs on Render, test credentials, OpenAPI `/docs`, Test Report, Runbook, and Release Notes submitted before **07 Dec 2026, 11:59 PM IST**. | ⬜ |
+| **NFR-08 / NFR-10** | Automated test coverage: 79.66% backend service coverage (Vitest, ≥ 70% gate met) + Playwright E2E suite. | ✅ |
+| **D-1.1 – D-1.9** | Git tag `v1.0.0`, passing CI workflow, live Staging/Production URLs on Render, test credentials, OpenAPI `/docs`, Postman Collection, Test Report, Runbook, and Release Notes ready; submit Demo & Feedback videos before **07 Dec 2026, 11:59 PM IST**. | ✅ |

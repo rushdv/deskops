@@ -1,5 +1,7 @@
-﻿import { CommentVisibility, TicketEventType, TicketPriority, TicketStatus } from '@prisma/client';
+﻿import crypto from 'crypto';
+import { CommentVisibility, TicketEventType, TicketPriority, TicketStatus } from '@prisma/client';
 import prisma from '../lib/prisma.js';
+import { emitTicketEvent } from '../lib/socket.js';
 
 export interface InboundEmailPayload {
   from: string;
@@ -105,6 +107,11 @@ export class WebhookService {
           return { action: 'THREADED_COMMENT' as const, ticket: existingTicket, comment };
         });
 
+        emitTicketEvent(existingTicket.organisationId, existingTicket.id, 'comment:added', {
+          ticketId: existingTicket.id,
+          comment: result.comment,
+        });
+
         return result;
       }
     }
@@ -120,7 +127,10 @@ export class WebhookService {
     }
 
     const combinedText = `${subject} ${bodyText}`;
-    const generatedTicketNumber = `TICK-${Date.now().toString().slice(-6)}`;
+    const generatedTicketNumber = `TICK-${Date.now().toString().slice(-5)}-${crypto
+      .randomBytes(2)
+      .toString('hex')
+      .toUpperCase()}`;
 
     const createdTicket = await prisma.$transaction(async (tx) => {
       const ticket = await tx.ticket.create({
@@ -153,6 +163,13 @@ export class WebhookService {
       });
 
       return ticket;
+    });
+
+    emitTicketEvent(createdTicket.organisationId, createdTicket.id, 'ticket:created', {
+      ticketId: createdTicket.id,
+      ticketNumber: createdTicket.ticketNumber,
+      status: createdTicket.status,
+      priority: createdTicket.priority,
     });
 
     return { action: 'CREATED_TICKET' as const, ticket: createdTicket };

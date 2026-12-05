@@ -347,5 +347,88 @@ export const openApiSpec = {
         },
       },
     },
+    '/ready': {
+      get: {
+        summary: 'Readiness Probe (PostgreSQL & Redis)',
+        tags: ['Health'],
+        security: [],
+        responses: {
+          '200': { description: 'Service is ready (database up)' },
+          '503': { description: 'Service degraded (database down)' },
+        },
+      },
+    },
+    '/webhooks/inbound-email': {
+      post: {
+        summary: 'Inbound Email-to-Ticket Webhook (FR-1.05 — Postmark / Mailgun / Mock)',
+        tags: ['Webhooks'],
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['from', 'subject'],
+                properties: {
+                  from: { type: 'string', example: 'resident@greenfield.com' },
+                  to: { type: 'string', example: 'support@greenfield.com' },
+                  subject: { type: 'string', example: 'Re: [TICK-10001] Gas smell in kitchen' },
+                  text: { type: 'string', example: 'Please send an engineer immediately.' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Reply threaded onto existing ticket as PUBLIC comment' },
+          '201': { description: 'New ticket created in NEW status' },
+          '400': { description: 'Validation failed (missing from/subject)' },
+        },
+      },
+    },
+    '/admin/audit': {
+      get: {
+        summary: 'Tenant-Scoped Immutable Audit Trail (NFR-09)',
+        tags: ['Admin'],
+        parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } }],
+        responses: {
+          '200': { description: 'Audit event stream returned' },
+          '403': { description: 'Forbidden (ORGANISATION_ADMIN required)' },
+        },
+      },
+    },
+    '/admin/dlq': {
+      get: {
+        summary: 'Inspect Dead-Letter Queue Failed Jobs (NFR-06)',
+        tags: ['Admin'],
+        responses: {
+          '200': { description: 'List of failed jobs in tenant scope' },
+        },
+      },
+    },
+    '/admin/dlq/{queueName}/{jobId}/replay': {
+      post: {
+        summary: 'Replay a Failed Dead-Letter Job (NFR-06)',
+        tags: ['Admin'],
+        parameters: [
+          { name: 'queueName', in: 'path', required: true, schema: { type: 'string', enum: ['thumbnailQueue', 'emailQueue'] } },
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Job re-queued for execution' },
+          '404': { description: 'Job not found in tenant scope' },
+        },
+      },
+    },
+    '/analytics/summary': {
+      get: {
+        summary: 'Tenant Ticket & Technician Workload Analytics Summary',
+        tags: ['Admin'],
+        responses: {
+          '200': { description: 'Analytics summary returned' },
+        },
+      },
+    },
   },
 };

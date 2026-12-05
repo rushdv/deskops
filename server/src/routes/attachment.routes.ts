@@ -13,6 +13,7 @@ const router = Router();
 router.use(authenticate, resolveTenant);
 
 router.post('/presigned-url', requestPresignedUrl);
+router.post('/presign', requestPresignedUrl);
 router.post('/:id/confirm', confirmUpload);
 router.get('/ticket/:ticketId', listTicketAttachments);
 

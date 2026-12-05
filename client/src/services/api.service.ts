@@ -155,8 +155,8 @@ export const api = {
     fileName: string;
     mimeType: string;
     fileSize: number;
-  }): Promise<{ attachment: any; uploadUrl: string }> {
-    const res = await fetch(apiUrl('/api/v1/attachments/presign'), {
+  }): Promise<{ attachmentId: string; uploadUrl: string; storageKey: string; expiresIn: number }> {
+    const res = await fetch(apiUrl('/api/v1/attachments/presigned-url'), {
       method: 'POST',
       headers: authHeaders(),
       body: JSON.stringify(payload),

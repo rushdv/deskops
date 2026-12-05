@@ -1,4 +1,4 @@
-﻿import express, { Express } from 'express';
+import express, { Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -59,6 +59,10 @@ app.use(`${config.apiPrefix}/properties`, propertyRoutes);
 // Attachment Routes: /api/v1/attachments
 import attachmentRoutes from './routes/attachment.routes.js';
 app.use(`${config.apiPrefix}/attachments`, attachmentRoutes);
+
+// Inbound Email Webhook Routes: /api/v1/webhooks (FR-1.05)
+import webhookRoutes from './routes/webhook.routes.js';
+app.use(`${config.apiPrefix}/webhooks`, webhookRoutes);
 
 // Admin Routes: /api/v1/admin (Audit, DLQ, Analytics)
 app.use(`${config.apiPrefix}/admin`, adminRoutes);
