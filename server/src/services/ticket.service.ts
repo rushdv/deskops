@@ -5,7 +5,6 @@ import { emitTicketEvent } from '../lib/socket.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
-import { emitTicketEvent } from '../lib/socket.js';
 
 export interface CreateTicketDTO {
   propertyId: string;

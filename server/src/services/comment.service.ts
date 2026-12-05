@@ -2,7 +2,6 @@
 import prisma from '../lib/prisma.js';
 import { emitTicketEvent } from '../lib/socket.js';
 import { TenantContext, UserSessionPayload } from '../types/auth.js';
-import { emitTicketEvent } from '../lib/socket.js';
 
 export interface CreateCommentDTO {
   content: string;
