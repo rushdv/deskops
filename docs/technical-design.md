@@ -1,8 +1,11 @@
 # DeskOps — Service Desk Platform with an SLA Engine
 ## Phase 1: Ticketing Core — Technical Design Document
 
+> [!NOTE]
+> **Phase 2 Specification:** For the active **Phase 2 (`v2.0.0`)** SLA Engine, Fake Clock, Declarative Routing, and Amberline Civic Library Group client rules, see [`docs/technical-design-phase2.md`](./technical-design-phase2.md) (`DESKOPS-TDD-P2-v1.0`).
+
 **Document Identifier:** `DESKOPS-TDD-P1-v1.0`  
-**Document Status:** Final Draft — Submitted for Milestone M1.1 Mentor Review  
+**Document Status:** Final (Shipped `v1.0.0` — Reconciled with Production Implementation)  
 **Version:** 1.0  
 **Project:** DeskOps  
 **Phase:** Phase 1 — Ticketing Core  
@@ -56,8 +59,8 @@ Per Section 2 of `LV-WD-DESKOPS-P1`, system effectiveness is evaluated against t
 
 ### 2.3 "Your Client" & Client-Specific Rule (FR-1.08)
 Greenfield is the base client. In accordance with the programme guidelines, each team is assigned its own client in the Team Workspace on LogicVeda, which carries **one additional rule** altering the data model or a core flow:
-> **Status:** *Client-specific rule: TBD — to be confirmed from the LogicVeda Team Workspace.*  
-> Architectural support is provisioned via an extensible rule interceptor pipeline (detailed in Section 9.5).
+> **Confirmed & Shipped (`v1.0.0`):** **Harrowfield Homes Trust** — Any ticket involving `damp`, `gas`, or `electrical` hazards is automatically escalated to `URGENT` priority via `RuleInterceptor` and **cannot transition to `IN_PROGRESS`** unless assigned to a technician carrying `TechTradeSkill.HAZARD` (`422 ERR_HAZARD_SKILL_REQUIRED`). See [ADR-0002](./adr/0002-hazard-skill-rule-and-concurrency.md).  
+> Architectural support is implemented via an extensible rule interceptor pipeline (detailed in Section 9.5).
 
 ### 2.4 Phase 1 Milestone Schedule
 
@@ -236,7 +239,7 @@ The conceptual data model reflects the operational reality of commercial and res
 
 1. **`Organisation` (Tenant)**
    - Root entity for multi-tenancy.
-   - Fields: `id`, `name`, `slug` (unique), `reopenWindowHours` (configurable window duration; exact duration and defaults are TBD — requires team/mentor confirmation), `createdAt`, `updatedAt`.
+   - Fields: `id`, `name`, `slug` (unique), `reopenWindowHours` (configurable window duration; default `24` hours per `prisma/schema.prisma`), `createdAt`, `updatedAt`.
 2. **`Property`**
    - Physical building or commercial campus owned/managed by an organisation.
    - Fields: `id`, `organisationId`, `name`, `code`, `address`, `createdAt`, `updatedAt`.
@@ -430,9 +433,8 @@ stateDiagram-v2
 - **Rejection of Illegal Transitions:** The API must reject any transition not explicitly permitted for the current state with an HTTP `422 Unprocessable Entity` containing error code `ERR_ILLEGAL_STATE_TRANSITION`.
 - **Configurable Reopen Window:**
   - FR-1.02 mandates that reopening is supported inside a configurable window.
-  - The exact duration of the reopen window (e.g., number of hours or days) is not defined in the requirements document and is marked:  
-    **TBD — requires team/mentor confirmation**.
-  - The architecture avoids hardcoding duration constants in application logic. Instead, the reopen policy will be evaluated against a configurable parameter (`reopenWindow`) measured from the resolution/closure timestamp.
+  - Implemented as `Organisation.reopenWindowHours` (default: **`24` hours**, configurable per tenant in `prisma/schema.prisma`).
+  - The architecture avoids hardcoding duration constants in application logic. Instead, the reopen policy is evaluated against `organisation.reopenWindowHours` measured from the resolution/closure timestamp.
 - **TicketEvent Generation (FR-1.03):** Every transition atomically creates an immutable `TicketEvent` in the database transaction containing:
   - `ticketId`, `actorId`, `fromStatus`, `toStatus`, `timestamp`, and `metadata` (e.g., reason, assignment delta).
   - The ticket timeline rendered in the UI is constructed chronologically from these events.
@@ -465,8 +467,8 @@ Client                     Express API                  S3 / R2 Storage         
 ```
 
 - **Validation Rules:**
-  - Allowed MIME Types: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`.
-  - File size limit: TBD — exact limit to be confirmed before implementation.
+  - Allowed MIME Types: `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `application/pdf`.
+  - File size limit: **10 MB** (`MAX_FILE_SIZE = 10 * 1024 * 1024` bytes in `server/src/services/storage.service.ts`).
   - Server-side verification: The confirmation endpoint checks `Content-Length` and headers via an S3 `HeadObject` call before activating the record.
 - **Worker Thumbnail Generation:** Image uploads trigger a BullMQ job that fetches the original, runs Sharp to generate a thumbnail (300x300 WebP — proposed implementation value — subject to confirmation), stores it at `thumbnails/<orgId>/<uuid>.webp`, and updates `thumbnailStorageKey`.
 
@@ -847,9 +849,9 @@ Per Section 9 of `LV-WD-DESKOPS-P1`, the final release package submitted on Logi
 | **R-1** | **Design approval slips past 14 Nov:** Risk of delaying implementation. | **High** | Submit technical design early; construct walking skeleton (M1.2) in parallel since it does not depend on full approval. | Mitigated |
 | **R-2** | **Email-to-ticket provider free plan unavailability:** Postmark/Mailgun account approval delays. | **Medium** | Use mock webhook endpoint (`/api/v1/mock/email-inbound`) with identical payload; swap provider configuration later. | Mitigated |
 | **R-3** | **Team member falls behind:** Capacity constraints impact milestone delivery. | **Medium** | Raise in weekly check-in as blocker to notify mentor; reallocate modules across active members. | Mitigated |
-| **Q-1** | **Client-Specific Rule Assignment (FR-1.08):** Exact rule assigned to this team is pending retrieval from Team Workspace. | **High** | **Client-specific rule: TBD — to be confirmed from the LogicVeda Team Workspace.** Pluggable rule interceptor architecture prepared. | Open (TBD) |
-| **Q-2** | **Exact Reopen Window Duration (FR-1.02):** Reopening is required within a configurable window, but exact duration/defaults are unspecified. | **Medium** | Parameterized as a configurable setting (`reopenWindow`). Exact duration marked as **TBD — requires team/mentor confirmation**. | Open (TBD) |
-| **Q-3** | **Additional State Transitions:** Confirmation of non-sequential transitions (`NEW -> CLOSED`, `TRIAGED -> CLOSED`, `CLOSED -> IN_PROGRESS`). | **Medium** | Documented in Section 8 as **Proposed — subject to mentor/team confirmation**; baseline remains strictly sequential. | Open (TBD) |
+| **Q-1** | **Client-Specific Rule Assignment (FR-1.08):** Exact rule assigned to this team. | **High** | Confirmed & shipped for **Harrowfield Homes Trust**: `damp`/`gas`/`electrical` hazards auto-escalate to `URGENT` and require `TechTradeSkill.HAZARD` (`422 ERR_HAZARD_SKILL_REQUIRED`). | Resolved (`v1.0.0`) |
+| **Q-2** | **Exact Reopen Window Duration (FR-1.02):** Configurable reopen window default. | **Medium** | Parameterized as `Organisation.reopenWindowHours` with default `24` hours. | Resolved (`v1.0.0`) |
+| **Q-3** | **Additional State Transitions:** Confirmation of non-sequential transitions (`NEW -> CLOSED`, `TRIAGED -> CLOSED`, `CLOSED -> IN_PROGRESS`). | **Medium** | Baseline remains strictly sequential (`NEW -> TRIAGED -> ASSIGNED -> IN_PROGRESS <-> ON_HOLD -> RESOLVED -> CLOSED`); duplicate merge uses atomic CR-1 endpoint. | Resolved (`v1.0.0`) |
 | **Q-4** | **Storage Provider Selection:** Final selection between AWS S3 vs Cloudflare R2 for staging/production. | **Low** | Abstracted behind AWS S3 SDK v3 client compatible with both AWS and R2. | Decision Pending |
 
 ---
@@ -866,8 +868,8 @@ This checklist serves as the formal review rubric for mentor sign-off on 14 Nove
 - [x] **Multi-tenancy strategy documented (NFR-01, AC-1.1):** Row-level isolation, non-trust of client `organisationId`, and repository scoping detailed with flow diagrams and 404 test verification.
 - [x] **Roles & permissions documented (NFR-02):** RBAC permission matrix for `ORGANISATION_ADMIN`, `TECHNICIAN`, and `RESIDENT` established with one permitted / one denied test pairing.
 - [x] **Ticket state machine documented (FR-1.02, AC-1.3):** Valid sequential transitions, actor rules, validation errors, and TicketEvent audit sourcing defined. Additional transitions marked as Proposed.
-- [x] **Reopen window duration marked TBD:** No hardcoded durations; parameterized dynamically pending team/mentor confirmation.
-- [x] **Client-specific rule identified / marked TBD (FR-1.08, AC-1.5):** Explicitly marked as *"Client-specific rule: TBD — to be confirmed from the LogicVeda Team Workspace"* with placeholder pattern.
+- [x] **Reopen window duration parameterized (`reopenWindowHours = 24`):** Dynamically evaluated per tenant without hardcoded constants.
+- [x] **Client-specific rule identified & shipped (FR-1.08, AC-1.5):** Harrowfield Homes Trust `HAZARD` skill gate implemented in `RuleInterceptor` and `TicketService` (ADR-0002).
 - [x] **Duplicate ticket merge documented (CR-1, AC-1.4):** Atomic transaction, comment/watcher migration, audit logging, and impact estimation plan documented.
 - [x] **API architecture documented (NFR-04, D-1.4):** REST conventions, `/api/v1` structure, Zod validation, pagination, idempotency keys, and OpenAPI at `/docs`.
 - [x] **Async / background job design documented (NFR-06):** BullMQ queues, retry backoff, mid-job recovery, and dead-letter queue behavior specified.
