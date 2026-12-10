@@ -111,6 +111,8 @@ describe('NFR-02, NFR-04, NFR-06, NFR-09 & FR-1.07: RBAC, API Standards, Comment
       .get('/api/v1/admin/dlq')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(dlqAllowed.status).toBe(200);
+    expect(typeof dlqAllowed.body.data.redisAvailable).toBe('boolean');
+    expect(Array.isArray(dlqAllowed.body.data.jobs)).toBe(true);
 
     const analyticsAllowed = await request(app)
       .get('/api/v1/analytics/summary')

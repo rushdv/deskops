@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma.js';
 import { TenantContext } from '../types/auth.js';
 import { thumbnailQueue, emailQueue } from '../lib/queues.js';
+import { getRedisClient } from '../lib/redis.js';
 import { RoleName } from '@prisma/client';
 
 export interface DeadLetterJobView {
@@ -54,10 +55,18 @@ export class AdminService {
     redisAvailable: boolean;
     jobs: DeadLetterJobView[];
   }> {
+    if (process.env.NODE_ENV === 'test' && getRedisClient().status !== 'ready') {
+      return {
+        redisAvailable: false,
+        jobs: [],
+      };
+    }
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Redis DLQ timeout')), 1200)
-      );
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('Redis DLQ timeout')), 1200);
+      });
 
       const [thumbFailed, emailFailed] = await Promise.race([
         Promise.all([thumbnailQueue.getFailed(0, 50), emailQueue.getFailed(0, 50)]),
@@ -71,8 +80,8 @@ export class AdminService {
         jobs
           .filter((j) => {
             const data = (j.data || {}) as Record<string, unknown>;
-            // Scope to tenant if organisationId is present in payload
-            return !data.organisationId || data.organisationId === tenant.organisationId;
+            // Enforce strict tenant isolation: never surface unscoped jobs across tenants
+            return data.organisationId === tenant.organisationId;
           })
           .map((j) => ({
             id: String(j.id),
@@ -93,6 +102,10 @@ export class AdminService {
         redisAvailable: false,
         jobs: [],
       };
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
     }
   }
 
@@ -121,7 +134,7 @@ export class AdminService {
     }
 
     const data = (job.data || {}) as Record<string, unknown>;
-    if (data.organisationId && data.organisationId !== tenant.organisationId) {
+    if (data.organisationId !== tenant.organisationId) {
       throw new Error('NOT_FOUND: Dead-letter job not found');
     }
 

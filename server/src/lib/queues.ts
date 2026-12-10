@@ -29,6 +29,20 @@ export const emailQueue = new Queue('emailQueue', {
   defaultJobOptions: DEFAULT_JOB_OPTIONS,
 });
 
+const attachQueueErrorHandler = (queue: Queue, queueLabel: string): void => {
+  queue.on('error', (err) => {
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn(`[Queue:${queueLabel}] Connection warning:`, err.message);
+    }
+  });
+};
+
+attachQueueErrorHandler(thumbnailQueue, 'thumbnailQueue');
+attachQueueErrorHandler(emailQueue, 'emailQueue');
+
+const isTestRedisUnavailable = (): boolean =>
+  process.env.NODE_ENV === 'test' && getRedisClient().status !== 'ready';
+
 /**
  * Safely enqueue a thumbnail generation job
  */
@@ -39,11 +53,17 @@ export const enqueueThumbnailJob = async (data: {
   ticketId: string;
   organisationId: string;
 }): Promise<string | null> => {
+  if (isTestRedisUnavailable()) {
+    return null;
+  }
+
   try {
     const job = await thumbnailQueue.add('generate-thumbnail', data);
     return job.id || null;
   } catch (err) {
-    console.warn('[Queue] Failed to enqueue thumbnail job (broker offline?):', (err as Error).message);
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[Queue] Failed to enqueue thumbnail job (broker offline?):', (err as Error).message);
+    }
     return null;
   }
 };
@@ -52,16 +72,23 @@ export const enqueueThumbnailJob = async (data: {
  * Safely enqueue an email dispatch job
  */
 export const enqueueEmailJob = async (data: {
+  organisationId: string;
   to: string;
   subject: string;
   template: string;
   context: Record<string, unknown>;
 }): Promise<string | null> => {
+  if (isTestRedisUnavailable()) {
+    return null;
+  }
+
   try {
     const job = await emailQueue.add('send-email', data);
     return job.id || null;
   } catch (err) {
-    console.warn('[Queue] Failed to enqueue email job (broker offline?):', (err as Error).message);
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[Queue] Failed to enqueue email job (broker offline?):', (err as Error).message);
+    }
     return null;
   }
 };

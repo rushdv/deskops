@@ -24,17 +24,28 @@ export const getReady = async (_req: Request, res: Response): Promise<void> => {
     dbStatus = 'down';
   }
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const redis = getRedisClient();
-    const pong = await Promise.race([
-      redis.ping(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Redis timeout')), 1000)),
-    ]);
-    if (pong === 'PONG') {
-      redisStatus = 'up';
+    if (process.env.NODE_ENV === 'test' && redis.status !== 'ready') {
+      redisStatus = 'down';
+    } else {
+      const pong = await Promise.race([
+        redis.ping(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Redis timeout')), 1000);
+        }),
+      ]);
+      if (pong === 'PONG') {
+        redisStatus = 'up';
+      }
     }
   } catch {
     redisStatus = 'down';
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 
   const isReady = dbStatus === 'up';
