@@ -3,7 +3,10 @@ import { getAuthToken } from './api.service';
 
 let socket: Socket | null = null;
 
-export const connectSocket = (onEvent: (event: string, payload: unknown) => void): Socket | null => {
+export const connectSocket = (
+  onEvent: (event: string, payload: unknown) => void,
+  onStatusChange?: (connected: boolean) => void
+): Socket | null => {
   const token = getAuthToken();
   if (!token) return null;
 
@@ -17,6 +20,10 @@ export const connectSocket = (onEvent: (event: string, payload: unknown) => void
     auth: { token },
     transports: ['websocket', 'polling'],
   });
+
+  socket.on('connect', () => onStatusChange?.(true));
+  socket.on('disconnect', () => onStatusChange?.(false));
+  socket.on('connect_error', () => onStatusChange?.(false));
 
   const events = ['ticket:created', 'ticket:updated', 'ticket:assigned', 'ticket:merged', 'comment:added'];
   events.forEach((evt) => {

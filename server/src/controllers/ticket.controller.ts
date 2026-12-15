@@ -154,6 +154,44 @@ export const assignTicket = async (req: AuthenticatedRequest, res: Response): Pr
   }
 };
 
+export const reassignTicket = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const { assignedTechnicianId } = req.body;
+
+    if (!assignedTechnicianId) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'ERR_VALIDATION_FAILED', message: 'assignedTechnicianId is required' },
+      });
+      return;
+    }
+
+    const ticket = await TicketService.reassignTicket(
+      req.tenant!,
+      req.user!,
+      req.params.id,
+      assignedTechnicianId
+    );
+
+    if (!ticket) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'TICKET_NOT_FOUND', message: 'Ticket not found' },
+      });
+      return;
+    }
+
+    res.status(200).json({ success: true, data: ticket });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Reassignment failed';
+    const isStateError = message.includes('ERR_ILLEGAL_STATE_TRANSITION');
+    res.status(isStateError ? 422 : 400).json({
+      success: false,
+      error: { code: isStateError ? 'ERR_ILLEGAL_STATE_TRANSITION' : 'ERR_REASSIGNMENT_FAILED', message },
+    });
+  }
+};
+
 export const updateTicketStatus = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const { status, reason, notes } = req.body;

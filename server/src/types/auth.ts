@@ -7,6 +7,7 @@ export interface UserSessionPayload {
   name: string;
   role: RoleName;
   organisationId: string;
+  organisationName?: string;
 }
 
 export interface TenantContext {

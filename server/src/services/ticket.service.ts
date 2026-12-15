@@ -130,7 +130,7 @@ export class TicketService {
 
     const take = options?.limit ? Math.min(Math.max(options.limit, 1), 100) : undefined;
 
-    return prisma.ticket.findMany({
+    const tickets = await prisma.ticket.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       ...(take ? { take } : {}),
@@ -139,9 +139,22 @@ export class TicketService {
         property: { select: { id: true, name: true, code: true } },
         unit: { select: { id: true, unitNumber: true } },
         createdBy: { select: { id: true, name: true, email: true } },
-        assignedTechnician: { select: { id: true, name: true, email: true } },
+        assignedTechnician: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            technicianProfile: { select: { skills: { select: { skill: true } } } },
+          },
+        },
+        _count: { select: { comments: true, attachments: true } },
       },
     });
+
+    return tickets.map((ticket) => ({
+      ...ticket,
+      isHazard: RuleInterceptor.isHazardTicket(ticket),
+    }));
   }
 
   static async getTicketById(tenant: TenantContext, user: UserSessionPayload, ticketId: string) {
@@ -154,7 +167,15 @@ export class TicketService {
         property: true,
         unit: true,
         createdBy: { select: { id: true, name: true, email: true } },
-        assignedTechnician: { select: { id: true, name: true, email: true } },
+        assignedTechnician: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            technicianProfile: { select: { skills: { select: { skill: true } } } },
+          },
+        },
+        _count: { select: { comments: true, attachments: true } },
         events: {
           orderBy: { createdAt: 'asc' },
           include: {
@@ -174,7 +195,10 @@ export class TicketService {
       return null;
     }
 
-    return ticket;
+    return {
+      ...ticket,
+      isHazard: RuleInterceptor.isHazardTicket(ticket),
+    };
   }
 
   static async triageTicket(
@@ -326,6 +350,118 @@ export class TicketService {
       });
       return updated;
     });
+  }
+
+  /**
+   * Reassigns an already-ASSIGNED ticket to another active technician within the same tenant.
+   * Uses optimistic concurrency checks and writes an immutable ASSIGNMENT TicketEvent.
+   */
+  static async reassignTicket(
+    tenant: TenantContext,
+    user: UserSessionPayload,
+    ticketId: string,
+    assignedTechnicianId: string
+  ) {
+    if (user.role !== RoleName.ORGANISATION_ADMIN) {
+      throw new Error('FORBIDDEN: Only Organisation Admins can reassign tickets.');
+    }
+
+    const ticket = await prisma.ticket.findFirst({
+      where: { id: ticketId, organisationId: tenant.organisationId },
+    });
+
+    if (!ticket) {
+      return null;
+    }
+
+    if (ticket.status !== TicketStatus.ASSIGNED) {
+      throw new Error(
+        'ERR_ILLEGAL_STATE_TRANSITION: Only tickets in ASSIGNED status can be reassigned.'
+      );
+    }
+
+    const technician = await prisma.user.findFirst({
+      where: {
+        id: assignedTechnicianId,
+        organisationId: tenant.organisationId,
+        isActive: true,
+        role: { name: RoleName.TECHNICIAN },
+      },
+    });
+
+    if (!technician) {
+      throw new Error('Technician not found or does not belong to this organisation.');
+    }
+
+    const previousTechnicianId = ticket.assignedTechnicianId;
+
+    return prisma
+      .$transaction(async (tx) => {
+        const updateResult = await tx.ticket.updateMany({
+          where: {
+            id: ticketId,
+            organisationId: tenant.organisationId,
+            status: TicketStatus.ASSIGNED,
+            assignedTechnicianId: previousTechnicianId,
+          },
+          data: {
+            assignedTechnicianId,
+          },
+        });
+
+        if (updateResult.count === 0) {
+          throw new Error(
+            'ERR_ILLEGAL_STATE_TRANSITION: Ticket assignment changed concurrently.'
+          );
+        }
+
+        const updated = await tx.ticket.findUniqueOrThrow({
+          where: { id: ticketId },
+          include: {
+            property: true,
+            unit: true,
+            assignedTechnician: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                technicianProfile: { select: { skills: { select: { skill: true } } } },
+              },
+            },
+          },
+        });
+
+        await tx.ticketEvent.create({
+          data: {
+            organisationId: tenant.organisationId,
+            ticketId: ticket.id,
+            actorId: user.userId,
+            eventType: TicketEventType.ASSIGNMENT,
+            fromStatus: TicketStatus.ASSIGNED,
+            toStatus: TicketStatus.ASSIGNED,
+            metadata: {
+              previousTechnicianId,
+              assignedTechnicianId,
+              assignedTechnicianName: technician.name,
+              reassigned: true,
+            },
+          },
+        });
+
+        return {
+          ...updated,
+          isHazard: RuleInterceptor.isHazardTicket(updated),
+        };
+      })
+      .then((updated) => {
+        emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
+          ticketId: updated.id,
+          status: updated.status,
+          priority: updated.priority,
+          assignedTechnicianId: updated.assignedTechnicianId,
+        });
+        return updated;
+      });
   }
 
   static async updateTicketStatus(

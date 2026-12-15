@@ -1,0 +1,220 @@
+import React, { useState } from 'react';
+import {
+  Activity,
+  BarChart3,
+  ClipboardList,
+  LogOut,
+  Mail,
+  Menu,
+  Moon,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sun,
+  X,
+} from 'lucide-react';
+import { UserSession } from '../../types';
+import { ROLE_LABELS } from '../../lib/format';
+import { ThemeMode } from '../../hooks/useTheme';
+
+export type NavSection = 'tickets' | 'analytics' | 'audit' | 'dlq' | 'inbound';
+
+interface AppShellProps {
+  user: UserSession;
+  activeSection: NavSection;
+  onSelectSection: (section: NavSection) => void;
+  socketConnected: boolean;
+  loading: boolean;
+  onRefresh: () => void;
+  onNewRequest?: () => void;
+  onSignOut: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  children: React.ReactNode;
+}
+
+const SECTION_TITLES: Record<NavSection, string> = {
+  tickets: 'Service Requests',
+  analytics: 'Operations Analytics',
+  audit: 'Audit Log',
+  dlq: 'Queue & Worker Health',
+  inbound: 'Inbound Email Gateway',
+};
+
+export const AppShell: React.FC<AppShellProps> = ({
+  user,
+  activeSection,
+  onSelectSection,
+  socketConnected,
+  loading,
+  onRefresh,
+  onNewRequest,
+  onSignOut,
+  theme,
+  onToggleTheme,
+  children,
+}) => {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const isAdmin = user.role === 'ORGANISATION_ADMIN';
+  const navItems: { id: NavSection; label: string; icon: React.ReactNode }[] = isAdmin
+    ? [
+        { id: 'tickets', label: 'Tickets', icon: <ClipboardList size={16} /> },
+        { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={16} /> },
+        { id: 'audit', label: 'Audit Log', icon: <ShieldCheck size={16} /> },
+        { id: 'dlq', label: 'Queue Health', icon: <Activity size={16} /> },
+        { id: 'inbound', label: 'Inbound Email', icon: <Mail size={16} /> },
+      ]
+    : [
+        {
+          id: 'tickets',
+          label: user.role === 'TECHNICIAN' ? 'Assigned Tickets' : 'My Requests',
+          icon: <ClipboardList size={16} />,
+        },
+      ];
+
+  const handleNavClick = (id: NavSection) => {
+    onSelectSection(id);
+    setSidebarOpen(false);
+  };
+
+  const pageHeading =
+    activeSection === 'tickets'
+      ? user.role === 'ORGANISATION_ADMIN'
+        ? 'Service Desk & Triage'
+        : user.role === 'TECHNICIAN'
+          ? 'Technician Workbench'
+          : 'Maintenance Requests'
+      : SECTION_TITLES[activeSection];
+
+  return (
+    <div className="app-shell">
+      <div
+        className={`sidebar-overlay ${sidebarOpen ? 'open' : ''}`}
+        onClick={() => setSidebarOpen(false)}
+      />
+
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Primary Navigation">
+        <div>
+          <div className="sidebar-brand" style={{ justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <div className="brand-mark">D</div>
+              <div style={{ minWidth: 0 }}>
+                <div className="brand-title">DeskOps</div>
+                <div className="brand-org">{user.organisationName || 'Greenfield Facilities'}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="mobile-menu-btn"
+              aria-label="Close navigation menu"
+              style={{
+                backgroundColor: 'transparent',
+                borderColor: 'rgba(148, 163, 184, 0.2)',
+                color: 'var(--sidebar-text)',
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="sidebar-section-label">Workspace</div>
+          <nav className="sidebar-nav">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.id)}
+                className={`sidebar-link ${activeSection === item.id ? 'active' : ''}`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="sidebar-footer">
+          <div className="user-card">
+            <div className="user-card-name">{user.name}</div>
+            <div className="user-card-meta">{ROLE_LABELS[user.role]}</div>
+            {user.unitLabel && <div className="user-card-meta">{user.unitLabel}</div>}
+            {user.skills && user.skills.length > 0 && (
+              <div className="user-card-tags">
+                {user.skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className={`sidebar-tag ${skill === 'HAZARD' ? 'hazard' : ''}`}
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button type="button" onClick={onSignOut} className="signout-btn">
+            <LogOut size={14} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="main-column">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <Menu size={18} />
+            </button>
+            <h2 className="topbar-title">{pageHeading}</h2>
+          </div>
+
+          <div className="topbar-actions">
+            <div
+              className={`status-pill ${socketConnected ? 'live' : ''}`}
+              title={socketConnected ? 'Real-time updates connected' : 'Real-time socket offline'}
+            >
+              <span className="status-dot" />
+              <span>{socketConnected ? 'Live' : 'Standard'}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="btn btn-secondary btn-icon"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={loading}
+              className="btn btn-secondary"
+            >
+              <RefreshCw size={14} />
+              <span>Refresh</span>
+            </button>
+
+            {onNewRequest && (
+              <button type="button" onClick={onNewRequest} className="btn btn-primary">
+                <Plus size={15} />
+                <span>New Request</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="main-content">{children}</main>
+      </div>
+    </div>
+  );
+};

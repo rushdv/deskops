@@ -216,6 +216,31 @@ export const openApiSpec = {
         },
       },
     },
+    '/tickets/{id}/reassign': {
+      patch: {
+        summary: 'Reassign Technician on an ASSIGNED Ticket (Admin Only)',
+        tags: ['Tickets'],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['assignedTechnicianId'],
+                properties: {
+                  assignedTechnicianId: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Technician reassigned successfully' },
+          '422': { description: 'ERR_ILLEGAL_STATE_TRANSITION: Ticket must be in ASSIGNED status' },
+        },
+      },
+    },
     '/tickets/{id}/status': {
       patch: {
         summary: 'Update Ticket State Machine Status',

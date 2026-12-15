@@ -113,6 +113,25 @@ describe('NFR-02, NFR-04, NFR-06, NFR-09 & FR-1.07: RBAC, API Standards, Comment
     expect(dlqAllowed.status).toBe(200);
     expect(typeof dlqAllowed.body.data.redisAvailable).toBe('boolean');
     expect(Array.isArray(dlqAllowed.body.data.jobs)).toBe(true);
+    expect(dlqAllowed.body.data.queues).toBeDefined();
+    expect(typeof dlqAllowed.body.data.queues.thumbnailQueue.waiting).toBe('number');
+    expect(typeof dlqAllowed.body.data.queues.emailQueue.failed).toBe('number');
+
+    const techsDeniedResident = await request(app)
+      .get('/api/v1/properties/technicians')
+      .set('Authorization', `Bearer ${residentToken}`);
+    expect(techsDeniedResident.status).toBe(403);
+
+    const techsDeniedTech = await request(app)
+      .get('/api/v1/properties/technicians')
+      .set('Authorization', `Bearer ${techToken}`);
+    expect(techsDeniedTech.status).toBe(403);
+
+    const techsAllowedAdmin = await request(app)
+      .get('/api/v1/properties/technicians')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(techsAllowedAdmin.status).toBe(200);
+    expect(Array.isArray(techsAllowedAdmin.body.data)).toBe(true);
 
     const analyticsAllowed = await request(app)
       .get('/api/v1/analytics/summary')
@@ -188,5 +207,80 @@ describe('NFR-02, NFR-04, NFR-06, NFR-09 & FR-1.07: RBAC, API Standards, Comment
         .expect(200);
       expect(Array.isArray(page2.body.data)).toBe(true);
     }
+  });
+
+  it('AuthService & Reassign: GET /auth/me includes organisation metadata and PATCH /tickets/:id/reassign switches technician on ASSIGNED tickets', async () => {
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(meRes.body.data.organisation?.name).toBe('Greenfield Facilities');
+
+    const [tech1Login, tech2Login] = await Promise.all([
+      request(app).post('/api/v1/auth/login').send({ email: 'tech@greenfield.com', password: 'Password123!' }),
+      request(app).post('/api/v1/auth/login').send({ email: 'tech2@greenfield.com', password: 'Password123!' }),
+    ]);
+    const tech1Id = tech1Login.body.data.user.userId;
+    const tech2Id = tech2Login.body.data.user.userId;
+
+    const created = await request(app)
+      .post('/api/v1/tickets')
+      .set('Authorization', `Bearer ${residentToken}`)
+      .send({
+        propertyId,
+        unitId,
+        title: 'Gas smell near boiler cupboard',
+        description: 'Gas smell reported by hallway door.',
+        category: 'Gas',
+        priority: 'LOW',
+      })
+      .expect(201);
+
+    const ticketId = created.body.data.id;
+    createdTicketIds.push(ticketId);
+
+    // Reassign before ASSIGNED status must fail with 422
+    const illegalReassign = await request(app)
+      .patch(`/api/v1/tickets/${ticketId}/reassign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ assignedTechnicianId: tech1Id });
+    expect(illegalReassign.status).toBe(422);
+
+    await request(app)
+      .patch(`/api/v1/tickets/${ticketId}/triage`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ category: 'Gas', priority: 'URGENT' })
+      .expect(200);
+
+    await request(app)
+      .patch(`/api/v1/tickets/${ticketId}/assign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ assignedTechnicianId: tech2Id })
+      .expect(200);
+
+    // Technician cannot reassign
+    await request(app)
+      .patch(`/api/v1/tickets/${ticketId}/reassign`)
+      .set('Authorization', `Bearer ${techToken}`)
+      .send({ assignedTechnicianId: tech1Id })
+      .expect(403);
+
+    // Admin reassigns from Charlie (non-hazard) -> Bob (hazard)
+    const reassigned = await request(app)
+      .patch(`/api/v1/tickets/${ticketId}/reassign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ assignedTechnicianId: tech1Id })
+      .expect(200);
+
+    expect(reassigned.body.data.assignedTechnicianId).toBe(tech1Id);
+    expect(reassigned.body.data.isHazard).toBe(true);
+
+    const detail = await request(app)
+      .get(`/api/v1/tickets/${ticketId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const assignEvents = (detail.body.data.events || []).filter((e: { eventType: string }) => e.eventType === 'ASSIGNMENT');
+    expect(assignEvents.length).toBe(2);
+    expect(assignEvents[1].metadata.reassigned).toBe(true);
   });
 });

@@ -14,6 +14,30 @@ export interface DeadLetterJobView {
   data: Record<string, unknown>;
 }
 
+export interface QueueCounts {
+  waiting: number;
+  active: number;
+  completed: number;
+  failed: number;
+  delayed: number;
+}
+
+const emptyQueueCounts = (): QueueCounts => ({
+  waiting: 0,
+  active: 0,
+  completed: 0,
+  failed: 0,
+  delayed: 0,
+});
+
+const normalizeCounts = (raw: Record<string, number>): QueueCounts => ({
+  waiting: raw.waiting || 0,
+  active: raw.active || 0,
+  completed: raw.completed || 0,
+  failed: raw.failed || 0,
+  delayed: raw.delayed || 0,
+});
+
 export class AdminService {
   /**
    * NFR-09: Tenant-scoped Audit Trail (who changed what and when)
@@ -49,16 +73,24 @@ export class AdminService {
   }
 
   /**
-   * NFR-06: Inspect failed jobs (Dead-Letter Queue) scoped to the tenant
+   * NFR-06: Inspect failed jobs (Dead-Letter Queue) and queue counts scoped to the tenant
    */
   static async listDeadLetterJobs(tenant: TenantContext): Promise<{
     redisAvailable: boolean;
     jobs: DeadLetterJobView[];
+    queues: {
+      thumbnailQueue: QueueCounts;
+      emailQueue: QueueCounts;
+    };
   }> {
     if (process.env.NODE_ENV === 'test' && getRedisClient().status !== 'ready') {
       return {
         redisAvailable: false,
         jobs: [],
+        queues: {
+          thumbnailQueue: emptyQueueCounts(),
+          emailQueue: emptyQueueCounts(),
+        },
       };
     }
 
@@ -68,8 +100,13 @@ export class AdminService {
         timeoutId = setTimeout(() => reject(new Error('Redis DLQ timeout')), 1200);
       });
 
-      const [thumbFailed, emailFailed] = await Promise.race([
-        Promise.all([thumbnailQueue.getFailed(0, 50), emailQueue.getFailed(0, 50)]),
+      const [thumbFailed, emailFailed, thumbCounts, emailCounts] = await Promise.race([
+        Promise.all([
+          thumbnailQueue.getFailed(0, 50),
+          emailQueue.getFailed(0, 50),
+          thumbnailQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
+          emailQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
+        ]),
         timeout,
       ]);
 
@@ -96,11 +133,19 @@ export class AdminService {
       return {
         redisAvailable: true,
         jobs: [...formatJobs(thumbFailed, 'thumbnailQueue'), ...formatJobs(emailFailed, 'emailQueue')],
+        queues: {
+          thumbnailQueue: normalizeCounts(thumbCounts),
+          emailQueue: normalizeCounts(emailCounts),
+        },
       };
     } catch {
       return {
         redisAvailable: false,
         jobs: [],
+        queues: {
+          thumbnailQueue: emptyQueueCounts(),
+          emailQueue: emptyQueueCounts(),
+        },
       };
     } finally {
       if (timeoutId) {

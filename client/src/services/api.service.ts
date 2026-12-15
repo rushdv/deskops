@@ -1,4 +1,17 @@
-﻿import { Ticket, TicketComment, CommentVisibility, Property, TechnicianSummary, UserSession } from '../types';
+﻿import {
+  AnalyticsSummary,
+  AttachmentRecord,
+  AuditLogEntry,
+  CommentVisibility,
+  DeadLetterState,
+  InboundEmailResult,
+  Property,
+  TechnicianSummary,
+  Ticket,
+  TicketComment,
+  UserSession,
+} from '../types';
+
 let authToken: string | null = localStorage.getItem('deskops_token');
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const apiUrl = (path: string) => `${API_BASE}${path}`;
@@ -32,11 +45,27 @@ export const api = {
     return json.data;
   },
 
-  async getCurrentUser(): Promise<any> {
+  async getCurrentUser(): Promise<UserSession> {
     const res = await fetch(apiUrl('/api/v1/auth/me'), { headers: authHeaders() });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch user');
-    return json.data;
+    if (!res.ok) throw new Error(json.error?.message || 'Session expired');
+    const raw = json.data;
+    const skills = raw.technicianProfile?.skills?.map((s: { skill: string }) => s.skill) ?? [];
+    const unitInfo = raw.residentProfile?.unit;
+    const unitLabel = unitInfo
+      ? `${unitInfo.property?.name ? `${unitInfo.property.name} · ` : ''}${unitInfo.unitNumber}`
+      : undefined;
+
+    return {
+      userId: raw.id,
+      email: raw.email,
+      name: raw.name,
+      role: raw.role?.name,
+      organisationId: raw.organisationId,
+      organisationName: raw.organisation?.name,
+      skills,
+      unitLabel,
+    };
   },
 
   async getTickets(): Promise<Ticket[]> {
@@ -93,6 +122,17 @@ export const api = {
     return json.data;
   },
 
+  async reassignTicket(id: string, assignedTechnicianId: string): Promise<Ticket> {
+    const res = await fetch(apiUrl(`/api/v1/tickets/${id}/reassign`), {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ assignedTechnicianId }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to reassign technician');
+    return json.data;
+  },
+
   async updateTicketStatus(id: string, status: string, notes?: string): Promise<Ticket> {
     const res = await fetch(apiUrl(`/api/v1/tickets/${id}/status`), {
       method: 'PATCH',
@@ -139,7 +179,7 @@ export const api = {
     return json.data;
   },
 
-  async mergeTickets(primaryTicketId: string, duplicateTicketId: string, reason?: string): Promise<any> {
+  async mergeTickets(primaryTicketId: string, duplicateTicketId: string, reason?: string): Promise<unknown> {
     const res = await fetch(apiUrl(`/api/v1/tickets/${primaryTicketId}/merge`), {
       method: 'POST',
       headers: authHeaders(),
@@ -166,7 +206,7 @@ export const api = {
     return json.data;
   },
 
-  async confirmAttachment(attachmentId: string): Promise<any> {
+  async confirmAttachment(attachmentId: string): Promise<AttachmentRecord> {
     const res = await fetch(apiUrl(`/api/v1/attachments/${attachmentId}/confirm`), {
       method: 'POST',
       headers: authHeaders(),
@@ -176,28 +216,28 @@ export const api = {
     return json.data;
   },
 
-  async getTicketAttachments(ticketId: string): Promise<any[]> {
+  async getTicketAttachments(ticketId: string): Promise<AttachmentRecord[]> {
     const res = await fetch(apiUrl(`/api/v1/attachments/ticket/${ticketId}`), { headers: authHeaders() });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch attachments');
     return json.data;
   },
 
-  async getAuditLogs(limit = 50): Promise<any[]> {
+  async getAuditLogs(limit = 50): Promise<AuditLogEntry[]> {
     const res = await fetch(apiUrl(`/api/v1/admin/audit?limit=${limit}`), { headers: authHeaders() });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch audit logs');
     return json.data;
   },
 
-  async getDeadLetterJobs(): Promise<{ redisAvailable: boolean; jobs: any[] }> {
+  async getDeadLetterJobs(): Promise<DeadLetterState> {
     const res = await fetch(apiUrl('/api/v1/admin/dlq'), { headers: authHeaders() });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch DLQ jobs');
     return json.data;
   },
 
-  async replayDeadLetterJob(queueName: string, jobId: string): Promise<any> {
+  async replayDeadLetterJob(queueName: string, jobId: string): Promise<unknown> {
     const res = await fetch(apiUrl(`/api/v1/admin/dlq/${queueName}/${jobId}/replay`), {
       method: 'POST',
       headers: authHeaders(),
@@ -207,10 +247,26 @@ export const api = {
     return json.data;
   },
 
-  async getAnalyticsSummary(): Promise<any> {
+  async getAnalyticsSummary(): Promise<AnalyticsSummary> {
     const res = await fetch(apiUrl('/api/v1/analytics/summary'), { headers: authHeaders() });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch analytics');
+    return json.data;
+  },
+
+  async simulateInboundEmail(payload: {
+    from: string;
+    to?: string;
+    subject: string;
+    text: string;
+  }): Promise<InboundEmailResult> {
+    const res = await fetch(apiUrl('/api/v1/webhooks/inbound-email'), {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to submit inbound email');
     return json.data;
   },
 };

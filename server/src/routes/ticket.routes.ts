@@ -6,6 +6,7 @@ import {
   createTicket,
   triageTicket,
   assignTicket,
+  reassignTicket,
   updateTicketStatus,
   mergeTickets,
 } from '../controllers/ticket.controller.js';
@@ -74,6 +75,12 @@ router.patch(
   requireRoles([RoleName.ORGANISATION_ADMIN]),
   validateBody(assignTicketSchema),
   assignTicket
+);
+router.patch(
+  '/:id/reassign',
+  requireRoles([RoleName.ORGANISATION_ADMIN]),
+  validateBody(assignTicketSchema),
+  reassignTicket
 );
 router.patch(
   '/:id/status',

@@ -29,6 +29,7 @@ export class AuthService {
       name: user.name,
       role: user.role.name,
       organisationId: user.organisationId,
+      organisationName: user.organisation.name,
     };
 
     const accessToken = jwt.sign(payload, config.jwtAccessSecret, {
@@ -91,5 +92,51 @@ export class AuthService {
     } catch {
       throw new Error('Invalid or expired refresh token');
     }
+  }
+
+  /**
+   * Returns the authenticated user's profile, role, and tenant organisation metadata.
+   */
+  static async getCurrentUser(userId: string, organisationId: string) {
+    return prisma.user.findFirst({
+      where: {
+        id: userId,
+        organisationId,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        organisationId: true,
+        role: { select: { name: true } },
+        organisation: {
+          select: {
+            name: true,
+            slug: true,
+            reopenWindowHours: true,
+          },
+        },
+        residentProfile: {
+          select: {
+            unitId: true,
+            unit: {
+              select: {
+                unitNumber: true,
+                property: { select: { name: true, code: true } },
+              },
+            },
+          },
+        },
+        technicianProfile: {
+          select: {
+            phone: true,
+            maxActiveTickets: true,
+            skills: { select: { skill: true } },
+            coverages: { select: { propertyId: true } },
+          },
+        },
+      },
+    });
   }
 }

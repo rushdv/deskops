@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service.js';
 import { AuthenticatedRequest } from '../types/auth.js';
-import prisma from '../lib/prisma.js';
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -75,18 +74,7 @@ export const getCurrentUser = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        organisationId: true,
-        role: { select: { name: true } },
-        residentProfile: { select: { unitId: true, unit: { select: { unitNumber: true, property: { select: { name: true } } } } } },
-        technicianProfile: { select: { phone: true, skills: true, coverages: true } },
-      },
-    });
+    const user = await AuthService.getCurrentUser(req.user.userId, req.tenant!.organisationId);
 
     if (!user) {
       res.status(404).json({
