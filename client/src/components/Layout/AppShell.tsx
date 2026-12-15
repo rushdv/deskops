@@ -16,6 +16,7 @@ import {
 import { UserSession } from '../../types';
 import { ROLE_LABELS } from '../../lib/format';
 import { ThemeMode } from '../../hooks/useTheme';
+import { DeskOpsLogo } from '../Common/DeskOpsLogo';
 
 export type NavSection = 'tickets' | 'analytics' | 'audit' | 'dlq' | 'inbound';
 
@@ -97,13 +98,11 @@ export const AppShell: React.FC<AppShellProps> = ({
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Primary Navigation">
         <div>
           <div className="sidebar-brand" style={{ justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-              <div className="brand-mark">D</div>
-              <div style={{ minWidth: 0 }}>
-                <div className="brand-title">DeskOps</div>
-                <div className="brand-org">{user.organisationName || 'Greenfield Facilities'}</div>
-              </div>
-            </div>
+            <DeskOpsLogo
+              size={30}
+              tone="light"
+              subtitle={user.organisationName || 'Greenfield Facilities'}
+            />
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
@@ -137,9 +136,24 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         <div className="sidebar-footer">
           <div className="user-card">
-            <div className="user-card-name">{user.name}</div>
-            <div className="user-card-meta">{ROLE_LABELS[user.role]}</div>
-            {user.unitLabel && <div className="user-card-meta">{user.unitLabel}</div>}
+            <div className="flex items-center gap-2.5">
+              <div
+                aria-hidden="true"
+                className="w-7 h-7 rounded-full bg-blue-600/25 border border-blue-400/30 text-blue-200 flex items-center justify-center text-xs font-semibold shrink-0"
+              >
+                {user.name
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="user-card-name truncate">{user.name}</div>
+                <div className="user-card-meta truncate">{ROLE_LABELS[user.role]}</div>
+              </div>
+            </div>
+            {user.unitLabel && <div className="user-card-meta mt-2">{user.unitLabel}</div>}
             {user.skills && user.skills.length > 0 && (
               <div className="user-card-tags">
                 {user.skills.map((skill) => (

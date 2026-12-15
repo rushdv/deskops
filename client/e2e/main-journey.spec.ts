@@ -1,9 +1,9 @@
 import { test, expect, Page } from '@playwright/test';
 
 async function signInAs(page: Page, accountLabel: RegExp) {
-  await expect(page.getByText(/Demo Credentials/i)).toBeVisible();
+  await expect(page.getByText(/Demo accounts/i)).toBeVisible();
   await page.getByRole('button', { name: accountLabel }).click();
-  await page.getByRole('button', { name: /^Sign In$/i }).click();
+  await page.getByRole('button', { name: /^Sign in$/i }).click();
 }
 
 test.describe('DeskOps Main User Journey (NFR-10, AC-1.3)', () => {

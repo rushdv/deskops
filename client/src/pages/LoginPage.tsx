@@ -1,18 +1,7 @@
 import React, { useRef, useState } from 'react';
-import {
-  AlertCircle,
-  ArrowRight,
-  Building2,
-  Eye,
-  EyeOff,
-  FileCheck2,
-  Lock,
-  Mail,
-  Moon,
-  ShieldAlert,
-  Sun,
-} from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import { ThemeMode } from '../hooks/useTheme';
+import { DeskOpsLogo } from '../components/Common/DeskOpsLogo';
 
 interface LoginPageProps {
   onLogin: (email: string, password: string) => Promise<void>;
@@ -32,21 +21,19 @@ const SANDBOX_ACCOUNTS = [
   {
     name: 'Bob Technician',
     email: 'tech@greenfield.com',
-    role: 'Technician (HAZARD Certified)',
+    role: 'Technician · HAZARD',
   },
   {
     name: 'Charlie Tech',
     email: 'tech2@greenfield.com',
-    role: 'Technician (General)',
+    role: 'Technician · General',
   },
   {
     name: 'Rachel Resident',
     email: 'resident@greenfield.com',
-    role: 'Resident (Apt 4B)',
+    role: 'Resident · Apt 4B',
   },
 ];
-
-const LIFECYCLE_LABELS = ['New', 'Triaged', 'Assigned', 'In Progress', 'Resolved', 'Closed'];
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onLogin,
@@ -74,170 +61,108 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   };
 
   return (
-    <div className="login-split">
-      {/* Left Slate Branding & Operations Overview Panel */}
-      <aside className="login-brand-pane" aria-label="DeskOps Overview">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div className="brand-mark" style={{ width: '36px', height: '36px', fontSize: '17px' }}>
-            D
-          </div>
-          <div>
-            <div style={{ fontSize: '17px', fontWeight: 700, color: '#f8fafc', letterSpacing: '-0.02em' }}>
-              DeskOps
-            </div>
-            <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-              Property &amp; Facilities Service Desk
-            </div>
-          </div>
+    <div className="min-h-screen flex bg-white dark:bg-[#090d16] text-slate-900 dark:text-slate-100">
+      {/* Left Editorial Architectural Panel */}
+      <aside
+        className="hidden lg:flex lg:w-[52%] relative overflow-hidden bg-slate-950 flex-col justify-between p-10"
+        aria-label="DeskOps Property Operations"
+      >
+        <img
+          src="/images/deskops-facade.jpg"
+          alt="Contemporary residential and commercial building facade at dusk"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-b from-slate-950/65 via-slate-950/20 to-slate-950/85"
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10">
+          <DeskOpsLogo size={32} tone="light" />
         </div>
 
-        <div className="login-brand-body">
-          <h1 className="login-brand-heading">Structured Maintenance Operations</h1>
-          <p className="login-brand-sub">
-            Multi-tenant ticketing, technician dispatch, and compliance auditing for residential and commercial property teams.
+        <div className="relative z-10 max-w-md">
+          <p className="text-[19px] font-medium leading-snug tracking-[-0.015em] text-white/95">
+            Facilities maintenance and property operations across residential and commercial portfolios.
           </p>
-
-          <div className="login-arch-card">
-            <div>
-              <div className="login-pipeline-label">Ticket State Workflow</div>
-              <div className="login-pipeline">
-                {LIFECYCLE_LABELS.map((step, idx) => (
-                  <React.Fragment key={step}>
-                    <span className="login-pipeline-step">
-                      <span className="login-pipeline-dot" />
-                      {step}
-                    </span>
-                    {idx < LIFECYCLE_LABELS.length - 1 && (
-                      <ArrowRight size={12} style={{ color: '#64748b' }} />
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-
-            <div className="login-feature-list">
-              <div className="login-feature-row">
-                <div className="login-feature-icon">
-                  <Building2 size={15} />
-                </div>
-                <div>
-                  <div className="login-feature-title">Tenant-Scoped Access</div>
-                  <div className="login-feature-desc">
-                    Separate workspaces and permissions for Organisation Admins, Field Technicians, and Residents.
-                  </div>
-                </div>
-              </div>
-
-              <div className="login-feature-row">
-                <div className="login-feature-icon">
-                  <ShieldAlert size={15} />
-                </div>
-                <div>
-                  <div className="login-feature-title">Hazard Dispatch Policy</div>
-                  <div className="login-feature-desc">
-                    Damp, gas, and electrical issues auto-escalate to URGENT and require HAZARD certification before work starts.
-                  </div>
-                </div>
-              </div>
-
-              <div className="login-feature-row">
-                <div className="login-feature-icon">
-                  <FileCheck2 size={15} />
-                </div>
-                <div>
-                  <div className="login-feature-title">Immutable Audit Trail</div>
-                  <div className="login-feature-desc">
-                    Every status transition, reassignment, comment, and duplicate merge is recorded in sequence.
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="mt-5 pt-4 border-t border-white/15 flex items-center gap-3 text-xs text-slate-300/85 tabular-nums">
+            <span>Greenfield Facilities</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>6 Properties</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>2,000 Units</span>
           </div>
-        </div>
-
-        <div className="login-brand-footer">
-          <span>Greenfield Facilities</span>
-          <span>Harrowfield Compliance &middot; Phase 1 v1.0</span>
         </div>
       </aside>
 
-      {/* Right Authentication Panel */}
-      <main className="login-form-pane">
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="btn btn-secondary btn-sm login-theme-toggle"
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-          <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
-        </button>
+      {/* Right Borderless Authentication Column */}
+      <main className="flex-1 flex flex-col min-h-screen px-6 py-6 sm:px-10">
+        <div className="flex items-center justify-between">
+          <div className="lg:hidden">
+            <DeskOpsLogo size={28} tone={theme === 'dark' ? 'light' : 'dark'} />
+          </div>
+          <div className="hidden lg:block" />
 
-        <div className="login-container">
-          <div className="panel" style={{ padding: '28px 26px' }}>
-            <div style={{ marginBottom: '20px' }}>
-              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                Sign in to your workspace
-              </h2>
-              <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
-                Use your organisation credentials to access your role portal.
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1623] px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+          >
+            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
+        </div>
+
+        <div className="flex-1 flex items-center justify-center py-8">
+          <div className="w-full max-w-[360px]">
+            <div className="mb-7">
+              <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-slate-900 dark:text-slate-50">
+                Sign in
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                Enter your work email and password to open your workspace.
               </p>
             </div>
 
             {error && (
-              <div className="callout callout-danger" style={{ marginBottom: '16px' }} role="alert">
-                <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+              <div
+                role="alert"
+                className="mb-5 flex items-start gap-2.5 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+              >
+                <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
-              <div className="field-group">
-                <label className="field-label" htmlFor="login-email">
-                  Email Address
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                >
+                  Email
                 </label>
-                <div style={{ position: 'relative' }}>
-                  <Mail
-                    size={15}
-                    style={{
-                      position: 'absolute',
-                      left: '11px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      color: 'var(--text-muted)',
-                      pointerEvents: 'none',
-                    }}
-                  />
-                  <input
-                    id="login-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="name@organisation.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="input"
-                    style={{ paddingLeft: '34px' }}
-                  />
-                </div>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="name@greenfield.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full h-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0f1623] px-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/15 focus:outline-none transition-colors"
+                />
               </div>
 
-              <div className="field-group" style={{ marginBottom: '18px' }}>
-                <label className="field-label" htmlFor="login-password">
+              <div>
+                <label
+                  htmlFor="login-password"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                >
                   Password
                 </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock
-                    size={15}
-                    style={{
-                      position: 'absolute',
-                      left: '11px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      color: 'var(--text-muted)',
-                      pointerEvents: 'none',
-                    }}
-                  />
+                <div className="relative">
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
@@ -246,27 +171,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="input"
-                    style={{ paddingLeft: '34px', paddingRight: '38px' }}
+                    className="w-full h-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0f1623] pl-3.5 pr-10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/15 focus:outline-none transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    style={{
-                      position: 'absolute',
-                      right: '8px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      padding: '4px',
-                      display: 'inline-flex',
-                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                   >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
               </div>
@@ -275,54 +188,47 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 ref={submitRef}
                 type="submit"
                 disabled={loading}
-                className="btn btn-primary"
-                style={{ width: '100%', padding: '9px 14px' }}
+                className="w-full h-11 mt-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 text-sm font-medium transition-colors disabled:opacity-55 cursor-pointer"
               >
-                {loading ? 'Signing In...' : 'Sign In'}
+                {loading ? 'Signing in...' : 'Sign in'}
               </button>
             </form>
-          </div>
 
-          <div className="panel" style={{ padding: '16px 18px' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '10px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                Demo Credentials (Click to Fill)
-              </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Greenfield Facilities</span>
-            </div>
+            {/* Compact Demo Access Grid */}
+            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800/90">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+                  Demo accounts &middot; click to fill
+                </span>
+                <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                  Greenfield
+                </span>
+              </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {SANDBOX_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  className="sandbox-row"
-                  onClick={() => handleFillAccount(acc.email)}
-                >
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {acc.name}
-                    </div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{acc.email}</div>
-                  </div>
-                  <span className="badge badge-neutral">{acc.role}</span>
-                </button>
-              ))}
+              <div className="grid grid-cols-2 gap-2">
+                {SANDBOX_ACCOUNTS.map((acc) => {
+                  const selected = email === acc.email;
+                  return (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      onClick={() => handleFillAccount(acc.email)}
+                      className={`text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-blue-600 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/30'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900/60'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {acc.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {acc.role}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

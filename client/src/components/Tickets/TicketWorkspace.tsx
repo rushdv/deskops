@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   GitMerge,
@@ -49,6 +49,22 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | TicketStatus>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | TicketPriority>('ALL');
   const [hazardOnly, setHazardOnly] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const stats = useMemo(() => {
     const open = tickets.filter((t) => t.status !== 'RESOLVED' && t.status !== 'CLOSED').length;
@@ -122,12 +138,21 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
             <div className="search-wrap">
               <Search size={15} className="search-icon" />
               <input
+                ref={searchInputRef}
                 type="search"
-                className="input search-input"
+                className="input search-input pr-8"
                 placeholder="Search ticket #, title, property, or unit..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+              {!search && (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400"
+                >
+                  /
+                </kbd>
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
