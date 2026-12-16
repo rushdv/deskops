@@ -201,3 +201,12 @@ export interface BackendHealth {
   uptime: number;
   environment: string;
 }
+
+export interface ReadinessStatus {
+  status: 'ready' | 'degraded' | string;
+  timestamp?: string;
+  checks: {
+    database: 'up' | 'down' | string;
+    redis: 'up' | 'down' | string;
+  };
+}

@@ -1,9 +1,10 @@
 import React from 'react';
-import { RotateCcw } from 'lucide-react';
-import { DeadLetterState, QueueCounts } from '../../types';
+import { Database, RotateCcw, Server } from 'lucide-react';
+import { DeadLetterState, QueueCounts, ReadinessStatus } from '../../types';
 
 interface QueueMonitorPanelProps {
   dlqState: DeadLetterState;
+  readiness: ReadinessStatus | null;
   onReplay: (queueName: string, jobId: string) => Promise<void>;
 }
 
@@ -40,19 +41,67 @@ const QueueCard: React.FC<{ title: string; counts?: QueueCounts }> = ({ title, c
   );
 };
 
-export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({ dlqState, onReplay }) => {
+export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({
+  dlqState,
+  readiness,
+  onReplay,
+}) => {
+  const dbUp = readiness ? readiness.checks.database === 'up' : true;
+  const redisUp = readiness ? readiness.checks.redis === 'up' : dlqState.redisAvailable;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div className="panel" style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <h3 className="panel-title">Redis &amp; Worker Telemetry</h3>
-          <p className="panel-subtitle">
-            Jobs use 3 retry attempts with exponential backoff and idempotent worker checks before entering the Dead-Letter Queue.
-          </p>
+      {/* Live System Readiness */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="panel p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--accent)',
+              }}
+            >
+              <Database size={17} />
+            </div>
+            <div>
+              <div className="text-sm font-semibold">PostgreSQL Database</div>
+              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Primary relational store &amp; Prisma pool
+              </div>
+            </div>
+          </div>
+          <span className={`badge ${dbUp ? 'badge-resolved' : 'badge-hazard'}`}>
+            <span className="badge-dot" />
+            {dbUp ? 'UP' : 'DOWN'}
+          </span>
         </div>
-        <span className={`badge ${dlqState.redisAvailable ? 'badge-resolved' : 'badge-closed'}`}>
-          {dlqState.redisAvailable ? 'Redis Broker Connected' : 'Redis Broker Offline'}
-        </span>
+
+        <div className="panel p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--accent)',
+              }}
+            >
+              <Server size={17} />
+            </div>
+            <div>
+              <div className="text-sm font-semibold">Redis &amp; BullMQ Broker</div>
+              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                3-attempt exponential backoff + idempotent worker
+              </div>
+            </div>
+          </div>
+          <span className={`badge ${redisUp ? 'badge-resolved' : 'badge-closed'}`}>
+            <span className="badge-dot" />
+            {redisUp ? 'UP' : 'OFFLINE'}
+          </span>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
@@ -66,6 +115,11 @@ export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({ dlqState, 
             <h3 className="panel-title">Dead-Letter Queue (Failed Jobs)</h3>
             <p className="panel-subtitle">Tenant-scoped failed background jobs eligible for manual replay</p>
           </div>
+          {readiness?.timestamp && (
+            <span className="text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              Checked {new Date(readiness.timestamp).toLocaleTimeString()}
+            </span>
+          )}
         </div>
 
         {dlqState.jobs.length === 0 ? (

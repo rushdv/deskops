@@ -1,7 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import { AuditLogEntry } from '../../types';
-import { STATUS_LABELS, formatEventLabel, summarizeEventMetadata } from '../../lib/format';
+import {
+  STATUS_LABELS,
+  exportToCsv,
+  formatEventLabel,
+  formatRelativeTime,
+  summarizeEventMetadata,
+} from '../../lib/format';
 
 interface AuditLogPanelProps {
   logs: AuditLogEntry[];
@@ -30,17 +36,33 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
     });
   }, [logs, search, eventFilter]);
 
+  const handleExportCsv = () => {
+    exportToCsv(
+      `deskops-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Timestamp', 'Ticket Number', 'Event Type', 'From Status', 'To Status', 'Actor', 'Detail'],
+      filtered.map((ev) => [
+        ev.createdAt,
+        ev.ticket?.ticketNumber || '',
+        ev.eventType,
+        ev.fromStatus || '',
+        ev.toStatus || '',
+        ev.actor.name,
+        summarizeEventMetadata(ev.metadata).join('; '),
+      ])
+    );
+  };
+
   return (
     <div className="panel">
       <div className="panel-header">
         <div>
           <h3 className="panel-title">Immutable Audit Trail</h3>
           <p className="panel-subtitle">
-            Tenant-scoped record of ticket creation, triage, assignments, status changes, and merges
+            Tenant-scoped log of ticket creation, triage, assignments, transitions, and merges
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="search-wrap" style={{ minWidth: '210px' }}>
             <Search size={15} className="search-icon" />
             <input
@@ -55,7 +77,7 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
           <select
             aria-label="Filter by event type"
             className="select"
-            style={{ width: 'auto', minWidth: '160px' }}
+            style={{ width: 'auto', minWidth: '155px' }}
             value={eventFilter}
             onChange={(e) => setEventFilter(e.target.value)}
           >
@@ -65,6 +87,16 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filtered.length === 0}
+            className="btn btn-secondary btn-sm"
+          >
+            <Download size={13} />
+            <span>Export CSV</span>
+          </button>
         </div>
       </div>
 
@@ -77,10 +109,10 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Timestamp</th>
+                <th>Time</th>
                 <th>Ticket</th>
                 <th>Event</th>
-                <th>Transition / Detail</th>
+                <th>Transition &amp; Context</th>
                 <th>Actor</th>
               </tr>
             </thead>
@@ -89,18 +121,23 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
                 const summary = summarizeEventMetadata(ev.metadata);
                 return (
                   <tr key={ev.id}>
-                    <td className="tabular-nums" style={{ fontSize: '12.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                      {new Date(ev.createdAt).toLocaleString()}
+                    <td className="tabular-nums whitespace-nowrap">
+                      <div className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
+                        {formatRelativeTime(ev.createdAt)}
+                      </div>
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        {new Date(ev.createdAt).toLocaleString()}
+                      </div>
                     </td>
-                    <td className="tabular-nums" style={{ fontWeight: 600, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
+                    <td className="tabular-nums font-semibold whitespace-nowrap" style={{ color: 'var(--accent)' }}>
                       {ev.ticket?.ticketNumber || '—'}
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td className="whitespace-nowrap">
                       <span className="badge badge-neutral">{formatEventLabel(ev.eventType)}</span>
                     </td>
-                    <td style={{ fontSize: '13px' }}>
+                    <td className="text-[13px]">
                       {ev.toStatus && (
-                        <span style={{ fontWeight: 500, marginRight: '8px' }}>
+                        <span className="font-medium mr-2">
                           {ev.fromStatus ? `${STATUS_LABELS[ev.fromStatus]} -> ` : ''}
                           {STATUS_LABELS[ev.toStatus]}
                         </span>
@@ -109,9 +146,9 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
                         <span style={{ color: 'var(--text-muted)' }}>{summary.join(' · ')}</span>
                       )}
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <div style={{ fontWeight: 500 }}>{ev.actor.name}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                    <td className="whitespace-nowrap">
+                      <div className="font-medium">{ev.actor.name}</div>
+                      <div className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
                         {ev.actor.role?.name || ev.actor.email}
                       </div>
                     </td>

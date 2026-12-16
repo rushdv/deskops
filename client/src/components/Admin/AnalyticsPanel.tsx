@@ -5,23 +5,38 @@ interface AnalyticsPanelProps {
   analytics: AnalyticsSummary | null;
 }
 
-const renderBars = (entries: [string, number][], maxValue: number, barColor = 'var(--accent)') => {
+const renderBars = (
+  entries: [string, number][],
+  totalBase: number,
+  barColor = 'var(--accent)'
+) => {
   if (entries.length === 0) {
     return <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No data available.</div>;
   }
 
   return entries.map(([label, value]) => {
-    const pct = maxValue > 0 ? Math.max(4, Math.round((value / maxValue) * 100)) : 0;
+    const pct = totalBase > 0 ? Math.round((value / totalBase) * 100) : 0;
+    const widthPct = value > 0 ? Math.max(4, pct) : 0;
     return (
-      <div key={label} className="bar-row">
+      <div
+        key={label}
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '126px 1fr 70px',
+          alignItems: 'center',
+          gap: '10px',
+          marginBottom: '10px',
+          fontSize: '12.5px',
+        }}
+      >
         <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {label.replace(/_/g, ' ')}
         </span>
         <div className="bar-track">
-          <div className="bar-fill" style={{ width: `${pct}%`, backgroundColor: barColor }} />
+          <div className="bar-fill" style={{ width: `${widthPct}%`, backgroundColor: barColor }} />
         </div>
         <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600 }}>
-          {value}
+          {value} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({pct}%)</span>
         </span>
       </div>
     );
@@ -31,8 +46,9 @@ const renderBars = (entries: [string, number][], maxValue: number, barColor = 'v
 export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ analytics }) => {
   if (!analytics) {
     return (
-      <div className="panel" style={{ padding: '28px', color: 'var(--text-muted)' }}>
-        Loading operations analytics...
+      <div className="panel p-6 space-y-3">
+        <div className="skeleton h-6 w-48" />
+        <div className="skeleton h-28 w-full" />
       </div>
     );
   }
@@ -41,6 +57,12 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ analytics }) => 
   const priorityEntries = Object.entries(analytics.byPriority || {});
   const categoryEntries = Object.entries(analytics.byCategory || {});
   const maxTechLoad = Math.max(1, ...(analytics.technicianWorkload || []).map((t) => t.activeTickets));
+  const completedCount = (analytics.resolvedCount || 0) + (analytics.closedCount || 0);
+  const completionRate =
+    analytics.totalTickets > 0
+      ? Math.round((completedCount / analytics.totalTickets) * 100)
+      : 0;
+  const urgentCount = analytics.byPriority?.URGENT || 0;
 
   return (
     <div>
@@ -48,26 +70,29 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ analytics }) => 
         <div className="kpi-card">
           <div className="kpi-label">Total Tickets</div>
           <div className="kpi-value tabular-nums">{analytics.totalTickets}</div>
-          <div className="kpi-meta">Organisation total</div>
+          <div className="kpi-meta">{analytics.openCount} currently open</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Active / Open</div>
-          <div className="kpi-value tabular-nums" style={{ color: 'var(--accent)' }}>
-            {analytics.openCount}
-          </div>
-          <div className="kpi-meta">In triage, assigned, or active</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Resolved</div>
+          <div className="kpi-label">Completion Rate</div>
           <div className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
-            {analytics.resolvedCount}
+            {completionRate}%
           </div>
-          <div className="kpi-meta">Awaiting resident confirmation</div>
+          <div className="kpi-meta">{completedCount} resolved or closed</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Closed</div>
+          <div className="kpi-label">Urgent Escalations</div>
+          <div
+            className="kpi-value tabular-nums"
+            style={{ color: urgentCount > 0 ? 'var(--danger)' : 'var(--text-primary)' }}
+          >
+            {urgentCount}
+          </div>
+          <div className="kpi-meta">Priority URGENT tickets</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Closed Confirmed</div>
           <div className="kpi-value tabular-nums">{analytics.closedCount}</div>
-          <div className="kpi-meta">Confirmed complete</div>
+          <div className="kpi-meta">{analytics.resolvedCount} pending confirmation</div>
         </div>
       </div>
 

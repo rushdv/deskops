@@ -103,6 +103,7 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
                 {ticket.ticketNumber}
               </span>
               <span className={STATUS_BADGE_CLASS[ticket.status]}>
+                <span className="badge-dot" />
                 {STATUS_LABELS[ticket.status]}
               </span>
               <span className="priority-text" style={{ color: PRIORITY_COLORS[ticket.priority] }}>

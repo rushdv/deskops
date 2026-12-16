@@ -9,6 +9,7 @@ import {
   CommentVisibility,
   DeadLetterState,
   Property,
+  ReadinessStatus,
   TechnicianSummary,
   Ticket,
   TicketComment,
@@ -29,6 +30,7 @@ import {
 } from './components/Modals/TicketModals';
 import { AnalyticsPanel } from './components/Admin/AnalyticsPanel';
 import { AuditLogPanel } from './components/Admin/AuditLogPanel';
+import { DirectoryPanel } from './components/Admin/DirectoryPanel';
 import { QueueMonitorPanel } from './components/Admin/QueueMonitorPanel';
 import { InboundEmailPanel } from './components/Admin/InboundEmailPanel';
 import { ToastItem, ToastStack } from './components/Common/Toast';
@@ -51,6 +53,7 @@ export const App: React.FC = () => {
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [dlqState, setDlqState] = useState<DeadLetterState>({ redisAvailable: false, jobs: [] });
+  const [readiness, setReadiness] = useState<ReadinessStatus | null>(null);
 
   // Active Drawer & Modals
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -189,6 +192,7 @@ export const App: React.FC = () => {
     setAnalytics(null);
     setAuditLogs([]);
     setDlqState({ redisAvailable: false, jobs: [] });
+    setReadiness(null);
     setActiveSection('tickets');
     setLoginError(null);
   };
@@ -202,8 +206,13 @@ export const App: React.FC = () => {
       } else if (section === 'audit') {
         setAuditLogs(await api.getAuditLogs(50));
       } else if (section === 'dlq') {
-        setDlqState(await api.getDeadLetterJobs());
-      } else if (section === 'tickets') {
+        const [dlq, ready] = await Promise.all([
+          api.getDeadLetterJobs(),
+          api.getReadiness().catch(() => null),
+        ]);
+        setDlqState(dlq);
+        setReadiness(ready);
+      } else if (section === 'directory' || section === 'tickets') {
         await refreshData(currentUser.role);
       }
     } catch (err) {
@@ -394,6 +403,10 @@ export const App: React.FC = () => {
   const canCreateTicket =
     currentUser.role === 'RESIDENT' || currentUser.role === 'ORGANISATION_ADMIN';
 
+  const openTicketCount = tickets.filter(
+    (t) => t.status !== 'RESOLVED' && t.status !== 'CLOSED'
+  ).length;
+
   return (
     <>
       <AppShell
@@ -402,6 +415,8 @@ export const App: React.FC = () => {
         onSelectSection={(sec) => void loadSectionData(sec)}
         socketConnected={socketConnected}
         loading={loading}
+        openTicketCount={openTicketCount}
+        failedJobsCount={dlqState.jobs.length}
         onRefresh={() => void handleManualRefresh()}
         onNewRequest={canCreateTicket ? () => setShowCreateModal(true) : undefined}
         onSignOut={handleSignOut}
@@ -411,13 +426,23 @@ export const App: React.FC = () => {
         {activeSection === 'tickets' && (
           <TicketWorkspace
             tickets={tickets}
-            role={currentUser.role}
+            properties={properties}
+            user={currentUser}
+            loading={loading}
             onSelectTicket={(t) => void openTicketDrawer(t)}
             onOpenTriage={(t) => setTriageTarget(t)}
             onOpenAssign={(t, isReassign = false) => setAssignTarget({ ticket: t, isReassign })}
             onOpenResolve={(t) => setResolveTarget(t)}
             onOpenMerge={() => setShowMergeModal(true)}
             onStatusChange={(id, st, notes) => void handleStatusChange(id, st, notes)}
+          />
+        )}
+
+        {activeSection === 'directory' && currentUser.role === 'ORGANISATION_ADMIN' && (
+          <DirectoryPanel
+            properties={properties}
+            technicians={technicians}
+            tickets={tickets}
           />
         )}
 
@@ -430,7 +455,11 @@ export const App: React.FC = () => {
         )}
 
         {activeSection === 'dlq' && currentUser.role === 'ORGANISATION_ADMIN' && (
-          <QueueMonitorPanel dlqState={dlqState} onReplay={handleReplayDlq} />
+          <QueueMonitorPanel
+            dlqState={dlqState}
+            readiness={readiness}
+            onReplay={handleReplayDlq}
+          />
         )}
 
         {activeSection === 'inbound' && currentUser.role === 'ORGANISATION_ADMIN' && (

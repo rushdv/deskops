@@ -6,6 +6,7 @@
   DeadLetterState,
   InboundEmailResult,
   Property,
+  ReadinessStatus,
   TechnicianSummary,
   Ticket,
   TicketComment,
@@ -268,5 +269,21 @@ export const api = {
     const json = await res.json();
     if (!res.ok) throw new Error(json.error?.message || 'Failed to submit inbound email');
     return json.data;
+  },
+
+  async getReadiness(): Promise<ReadinessStatus> {
+    const res = await fetch(apiUrl('/api/v1/ready'), { headers: authHeaders() });
+    const json = await res.json();
+    if (!json || !json.checks) {
+      throw new Error('Failed to fetch readiness status');
+    }
+    return {
+      status: json.status || 'degraded',
+      timestamp: json.timestamp,
+      checks: {
+        database: json.checks.database || 'down',
+        redis: json.checks.redis || 'down',
+      },
+    };
   },
 };

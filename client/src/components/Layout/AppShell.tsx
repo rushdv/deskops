@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Activity,
   BarChart3,
+  Building2,
   ClipboardList,
   LogOut,
   Mail,
@@ -18,7 +19,15 @@ import { ROLE_LABELS } from '../../lib/format';
 import { ThemeMode } from '../../hooks/useTheme';
 import { DeskOpsLogo } from '../Common/DeskOpsLogo';
 
-export type NavSection = 'tickets' | 'analytics' | 'audit' | 'dlq' | 'inbound';
+export type NavSection = 'tickets' | 'directory' | 'analytics' | 'audit' | 'dlq' | 'inbound';
+
+interface NavItem {
+  id: NavSection;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+  badgeTone?: 'neutral' | 'danger';
+}
 
 interface AppShellProps {
   user: UserSession;
@@ -26,6 +35,8 @@ interface AppShellProps {
   onSelectSection: (section: NavSection) => void;
   socketConnected: boolean;
   loading: boolean;
+  openTicketCount: number;
+  failedJobsCount?: number;
   onRefresh: () => void;
   onNewRequest?: () => void;
   onSignOut: () => void;
@@ -36,6 +47,7 @@ interface AppShellProps {
 
 const SECTION_TITLES: Record<NavSection, string> = {
   tickets: 'Service Requests',
+  directory: 'Properties & Team',
   analytics: 'Operations Analytics',
   audit: 'Audit Log',
   dlq: 'Queue & Worker Health',
@@ -48,6 +60,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSelectSection,
   socketConnected,
   loading,
+  openTicketCount,
+  failedJobsCount = 0,
   onRefresh,
   onNewRequest,
   onSignOut,
@@ -58,21 +72,56 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isAdmin = user.role === 'ORGANISATION_ADMIN';
-  const navItems: { id: NavSection; label: string; icon: React.ReactNode }[] = isAdmin
+
+  const operationsNav: NavItem[] = isAdmin
     ? [
-        { id: 'tickets', label: 'Tickets', icon: <ClipboardList size={16} /> },
-        { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={16} /> },
-        { id: 'audit', label: 'Audit Log', icon: <ShieldCheck size={16} /> },
-        { id: 'dlq', label: 'Queue Health', icon: <Activity size={16} /> },
-        { id: 'inbound', label: 'Inbound Email', icon: <Mail size={16} /> },
+        {
+          id: 'tickets',
+          label: 'Tickets',
+          icon: <ClipboardList size={16} />,
+          badge: openTicketCount > 0 ? openTicketCount : undefined,
+        },
+        {
+          id: 'directory',
+          label: 'Properties & Team',
+          icon: <Building2 size={16} />,
+        },
+        {
+          id: 'analytics',
+          label: 'Analytics',
+          icon: <BarChart3 size={16} />,
+        },
       ]
     : [
         {
           id: 'tickets',
           label: user.role === 'TECHNICIAN' ? 'Assigned Tickets' : 'My Requests',
           icon: <ClipboardList size={16} />,
+          badge: openTicketCount > 0 ? openTicketCount : undefined,
         },
       ];
+
+  const systemNav: NavItem[] = isAdmin
+    ? [
+        {
+          id: 'audit',
+          label: 'Audit Log',
+          icon: <ShieldCheck size={16} />,
+        },
+        {
+          id: 'dlq',
+          label: 'Queue Health',
+          icon: <Activity size={16} />,
+          badge: failedJobsCount > 0 ? failedJobsCount : undefined,
+          badgeTone: failedJobsCount > 0 ? 'danger' : 'neutral',
+        },
+        {
+          id: 'inbound',
+          label: 'Inbound Email',
+          icon: <Mail size={16} />,
+        },
+      ]
+    : [];
 
   const handleNavClick = (id: NavSection) => {
     onSelectSection(id);
@@ -88,6 +137,38 @@ export const AppShell: React.FC<AppShellProps> = ({
           : 'Maintenance Requests'
       : SECTION_TITLES[activeSection];
 
+  const renderNavGroup = (label: string, items: NavItem[]) => (
+    <>
+      <div className="sidebar-section-label">{label}</div>
+      <nav className="sidebar-nav">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => handleNavClick(item.id)}
+            className={`sidebar-link justify-between ${activeSection === item.id ? 'active' : ''}`}
+          >
+            <span className="inline-flex items-center gap-2.5 min-w-0">
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+            </span>
+            {typeof item.badge === 'number' && (
+              <span
+                className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold leading-none ${
+                  item.badgeTone === 'danger'
+                    ? 'bg-red-500/20 text-red-200 border border-red-400/30'
+                    : 'bg-slate-700/70 text-slate-200'
+                }`}
+              >
+                {item.badge}
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+
   return (
     <div className="app-shell">
       <div
@@ -96,7 +177,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       />
 
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Primary Navigation">
-        <div>
+        <div className="overflow-y-auto">
           <div className="sidebar-brand" style={{ justifyContent: 'space-between' }}>
             <DeskOpsLogo
               size={30}
@@ -118,20 +199,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
           </div>
 
-          <div className="sidebar-section-label">Workspace</div>
-          <nav className="sidebar-nav">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavClick(item.id)}
-                className={`sidebar-link ${activeSection === item.id ? 'active' : ''}`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
+          {renderNavGroup('Operations', operationsNav)}
+          {systemNav.length > 0 && renderNavGroup('System', systemNav)}
         </div>
 
         <div className="sidebar-footer">
@@ -186,13 +255,15 @@ export const AppShell: React.FC<AppShellProps> = ({
             >
               <Menu size={18} />
             </button>
-            <h2 className="topbar-title">{pageHeading}</h2>
+            <div className="min-w-0">
+              <h2 className="topbar-title">{pageHeading}</h2>
+            </div>
           </div>
 
           <div className="topbar-actions">
             <div
               className={`status-pill ${socketConnected ? 'live' : ''}`}
-              title={socketConnected ? 'Real-time updates connected' : 'Real-time socket offline'}
+              title={socketConnected ? 'Real-time Socket.io connected' : 'Standard HTTP mode'}
             >
               <span className="status-dot" />
               <span>{socketConnected ? 'Live' : 'Standard'}</span>
@@ -214,7 +285,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               disabled={loading}
               className="btn btn-secondary"
             >
-              <RefreshCw size={14} />
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               <span>Refresh</span>
             </button>
 
