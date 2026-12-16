@@ -2,12 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { Download, Search } from 'lucide-react';
 import { AuditLogEntry } from '../../types';
 import {
-  STATUS_LABELS,
   exportToCsv,
   formatEventLabel,
   formatRelativeTime,
   summarizeEventMetadata,
 } from '../../lib/format';
+import { StatusIndicator } from '../Common/StatusIndicators';
 
 interface AuditLogPanelProps {
   logs: AuditLogEntry[];
@@ -136,15 +136,12 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ logs }) => {
                       <span className="badge badge-neutral">{formatEventLabel(ev.eventType)}</span>
                     </td>
                     <td className="text-[13px]">
-                      {ev.toStatus && (
-                        <span className="font-medium mr-2">
-                          {ev.fromStatus ? `${STATUS_LABELS[ev.fromStatus]} -> ` : ''}
-                          {STATUS_LABELS[ev.toStatus]}
-                        </span>
-                      )}
-                      {summary.length > 0 && (
-                        <span style={{ color: 'var(--text-muted)' }}>{summary.join(' · ')}</span>
-                      )}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {ev.toStatus && <StatusIndicator status={ev.toStatus} variant="plain" />}
+                        {summary.length > 0 && (
+                          <span style={{ color: 'var(--text-muted)' }}>{summary.join(' · ')}</span>
+                        )}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap">
                       <div className="font-medium">{ev.actor.name}</div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Send } from 'lucide-react';
 import { InboundEmailResult, Ticket } from '../../types';
 import { api } from '../../services/api.service';
+import { PriorityIndicator, StatusIndicator } from '../Common/StatusIndicators';
 
 interface InboundEmailPanelProps {
   tickets: Ticket[];
@@ -123,32 +124,32 @@ export const InboundEmailPanel: React.FC<InboundEmailPanelProps> = ({
         </form>
       </div>
 
-      <div className="panel" style={{ padding: '18px 20px' }}>
-        <h3 className="panel-title" style={{ marginBottom: '10px' }}>Webhook Processing Result</h3>
+      <div className="panel p-5">
+        <h3 className="panel-title mb-3">Webhook Processing Result</h3>
         {!lastResult ? (
-          <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+          <div className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
             Submit an inbound email payload to inspect whether the parser created a new ticket or threaded a reply onto an existing ticket.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+          <div className="flex flex-col gap-2.5 text-[13px]">
+            <div className="flex justify-between items-center py-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <span style={{ color: 'var(--text-muted)' }}>Action</span>
-              <span className="badge badge-resolved">{lastResult.action}</span>
+              <span className="badge badge-neutral font-mono">{lastResult.action}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+            <div className="flex justify-between items-center py-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <span style={{ color: 'var(--text-muted)' }}>Ticket Number</span>
               <strong className="tabular-nums" style={{ color: 'var(--accent)' }}>{lastResult.ticketNumber}</strong>
             </div>
             {lastResult.priority && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+              <div className="flex justify-between items-center py-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Evaluated Priority</span>
-                <strong>{lastResult.priority}</strong>
+                <PriorityIndicator priority={lastResult.priority} />
               </div>
             )}
             {lastResult.status && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
+              <div className="flex justify-between items-center py-2">
                 <span style={{ color: 'var(--text-muted)' }}>Status</span>
-                <strong>{lastResult.status}</strong>
+                <StatusIndicator status={lastResult.status} variant="chip" />
               </div>
             )}
           </div>

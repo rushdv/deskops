@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, X } from 'lucide-react';
 import { Property, TechnicianSummary, Ticket, TicketPriority } from '../../types';
 import { detectHazardText } from '../../lib/format';
+import { SkillTag } from '../Common/StatusIndicators';
 
 const useEscapeClose = (isOpen: boolean, onClose: () => void) => {
   useEffect(() => {
@@ -371,16 +372,9 @@ export const AssignTechnicianModal: React.FC<AssignTechnicianModalProps> = ({
 
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                       {skills.length === 0 ? (
-                        <span className="badge badge-neutral">GENERAL</span>
+                        <SkillTag skill="GENERAL" />
                       ) : (
-                        skills.map((skill) => (
-                          <span
-                            key={skill}
-                            className={`badge ${skill === 'HAZARD' ? 'badge-hazard' : 'badge-neutral'}`}
-                          >
-                            {skill}
-                          </span>
-                        ))
+                        skills.map((skill) => <SkillTag key={skill} skill={skill} />)
                       )}
                     </div>
                   </button>

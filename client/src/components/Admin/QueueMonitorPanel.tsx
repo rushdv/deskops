@@ -11,12 +11,12 @@ interface QueueMonitorPanelProps {
 const QueueCard: React.FC<{ title: string; counts?: QueueCounts }> = ({ title, counts }) => {
   const c = counts || { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0 };
   return (
-    <div className="panel" style={{ padding: '16px 18px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <span style={{ fontWeight: 600, fontSize: '14px' }}>{title}</span>
+    <div className="panel p-5">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <span style={{ fontWeight: 600, fontSize: '14.5px' }}>{title}</span>
         <span className="badge badge-neutral">BullMQ</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '8px', textAlign: 'center' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '10px', textAlign: 'center' }}>
         {[
           ['Waiting', c.waiting],
           ['Active', c.active],
@@ -28,12 +28,12 @@ const QueueCard: React.FC<{ title: string; counts?: QueueCounts }> = ({ title, c
             key={String(label)}
             style={{
               backgroundColor: 'var(--bg-subtle)',
-              borderRadius: '6px',
-              padding: '8px 4px',
+              borderRadius: '7px',
+              padding: '10px 4px',
             }}
           >
-            <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 700 }}>{val}</div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{label}</div>
+            <div className="tabular-nums" style={{ fontSize: '18px', fontWeight: 700 }}>{val}</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>{label}</div>
           </div>
         ))}
       </div>
@@ -53,7 +53,7 @@ export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Live System Readiness */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="panel p-4 flex items-center justify-between gap-3">
+        <div className="panel p-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
               className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
@@ -66,23 +66,30 @@ export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({
               <Database size={17} />
             </div>
             <div>
-              <div className="text-sm font-semibold">PostgreSQL Database</div>
-              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-[14.5px] font-semibold">PostgreSQL Database</div>
+              <div className="text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
                 Primary relational store &amp; Prisma pool
               </div>
             </div>
           </div>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide ${
-              dbUp ? 'badge-resolved' : 'badge-hazard'
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wide"
+            style={{
+              borderColor: dbUp ? 'var(--border-subtle)' : 'var(--danger-border)',
+              backgroundColor: dbUp ? 'var(--bg-subtle)' : 'var(--danger-bg)',
+              color: dbUp ? 'var(--text-primary)' : 'var(--danger)',
+            }}
           >
-            {dbUp ? <CheckCircle2 size={12} /> : <MinusCircle size={12} />}
+            {dbUp ? (
+              <CheckCircle2 size={13} style={{ color: 'var(--success)' }} />
+            ) : (
+              <MinusCircle size={13} />
+            )}
             <span>{dbUp ? 'OPERATIONAL' : 'DEGRADED'}</span>
           </span>
         </div>
 
-        <div className="panel p-4 flex items-center justify-between gap-3">
+        <div className="panel p-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
               className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
@@ -95,18 +102,25 @@ export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({
               <Server size={17} />
             </div>
             <div>
-              <div className="text-sm font-semibold">Redis &amp; BullMQ Broker</div>
-              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-[14.5px] font-semibold">Redis &amp; BullMQ Broker</div>
+              <div className="text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
                 3-attempt exponential backoff + idempotent worker
               </div>
             </div>
           </div>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide ${
-              redisUp ? 'badge-resolved' : 'badge-closed'
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wide"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-subtle)',
+              color: redisUp ? 'var(--text-primary)' : 'var(--text-muted)',
+            }}
           >
-            {redisUp ? <CheckCircle2 size={12} /> : <MinusCircle size={12} />}
+            {redisUp ? (
+              <CheckCircle2 size={13} style={{ color: 'var(--success)' }} />
+            ) : (
+              <MinusCircle size={13} style={{ color: 'var(--text-muted)' }} />
+            )}
             <span>{redisUp ? 'OPERATIONAL' : 'OFFLINE'}</span>
           </span>
         </div>

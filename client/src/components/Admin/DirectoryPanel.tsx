@@ -1,6 +1,7 @@
 import React from 'react';
-import { Building2, MapPin, ShieldCheck, Wrench } from 'lucide-react';
+import { Building2, MapPin } from 'lucide-react';
 import { Property, TechnicianSummary, Ticket } from '../../types';
+import { ClearanceIndicator, HazardTag, SkillTag } from '../Common/StatusIndicators';
 
 interface DirectoryPanelProps {
   properties: Property[];
@@ -29,7 +30,7 @@ export const DirectoryPanel: React.FC<DirectoryPanelProps> = ({
           </span>
         </div>
 
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
           {properties.map((prop) => {
             const propTickets = tickets.filter((t) => t.property.id === prop.id);
             const openCount = propTickets.filter(
@@ -40,29 +41,29 @@ export const DirectoryPanel: React.FC<DirectoryPanelProps> = ({
             return (
               <div
                 key={prop.id}
-                className="rounded-lg border p-4"
+                className="rounded-lg border p-5"
                 style={{
                   borderColor: 'var(--border-subtle)',
                   backgroundColor: 'var(--bg-subtle)',
                 }}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
+                  <div className="flex items-start gap-3">
                     <div
-                      className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5"
+                      className="w-9 h-9 rounded-md flex items-center justify-center shrink-0 mt-0.5"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         border: '1px solid var(--border-subtle)',
                         color: 'var(--accent)',
                       }}
                     >
-                      <Building2 size={16} />
+                      <Building2 size={17} />
                     </div>
                     <div>
-                      <div className="font-semibold text-[14.5px]" style={{ color: 'var(--text-primary)' }}>
+                      <div className="font-semibold text-[15px]" style={{ color: 'var(--text-primary)' }}>
                         {prop.name}
                       </div>
-                      <div className="text-xs flex items-center gap-1 mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      <div className="text-[12.5px] flex items-center gap-1 mt-0.5" style={{ color: 'var(--text-muted)' }}>
                         <MapPin size={12} />
                         <span>{prop.address}</span>
                       </div>
@@ -72,7 +73,7 @@ export const DirectoryPanel: React.FC<DirectoryPanelProps> = ({
                 </div>
 
                 <div
-                  className="mt-4 pt-3 border-t flex items-center gap-4 text-xs tabular-nums"
+                  className="mt-4 pt-3.5 border-t flex items-center gap-4 text-[12.5px] tabular-nums"
                   style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                 >
                   <span>
@@ -81,18 +82,14 @@ export const DirectoryPanel: React.FC<DirectoryPanelProps> = ({
                   <span>
                     <strong>{openCount}</strong> Open Tickets
                   </span>
-                  {hazardCount > 0 && (
-                    <span style={{ color: 'var(--danger)', fontWeight: 600 }}>
-                      {hazardCount} Hazard
-                    </span>
-                  )}
+                  {hazardCount > 0 && <HazardTag />}
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="mt-3.5 flex flex-wrap gap-2">
                   {prop.units.map((u) => (
                     <span
                       key={u.id}
-                      className="rounded border px-2 py-0.5 text-[11.5px] font-medium"
+                      className="rounded-[5px] border px-2.5 py-1 text-xs font-medium"
                       style={{
                         borderColor: 'var(--border-subtle)',
                         backgroundColor: 'var(--bg-surface)',
@@ -186,22 +183,15 @@ export const DirectoryPanel: React.FC<DirectoryPanelProps> = ({
                     <td>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {skills.length === 0 ? (
-                          <span className="badge badge-neutral">GENERAL</span>
+                          <SkillTag skill="GENERAL" />
                         ) : (
-                          skills.map((skill) => (
-                            <span
-                              key={skill}
-                              className={`badge ${skill === 'HAZARD' ? 'badge-hazard' : 'badge-neutral'}`}
-                            >
-                              {skill}
-                            </span>
-                          ))
+                          skills.map((skill) => <SkillTag key={skill} skill={skill} />)
                         )}
                       </div>
                     </td>
 
                     <td style={{ minWidth: '170px' }}>
-                      <div className="flex items-center justify-between text-xs tabular-nums mb-1">
+                      <div className="flex items-center justify-between text-xs tabular-nums mb-1.5">
                         <span style={{ color: 'var(--text-secondary)' }}>
                           {activeTickets} / {maxTickets} active
                         </span>
@@ -219,17 +209,7 @@ export const DirectoryPanel: React.FC<DirectoryPanelProps> = ({
                     </td>
 
                     <td>
-                      {hasHazard ? (
-                        <span className="badge badge-resolved">
-                          <ShieldCheck size={12} />
-                          Hazard Eligible
-                        </span>
-                      ) : (
-                        <span className="badge badge-neutral">
-                          <Wrench size={12} />
-                          Standard Trade
-                        </span>
-                      )}
+                      <ClearanceIndicator hazardEligible={hasHazard} />
                     </td>
                   </tr>
                 );

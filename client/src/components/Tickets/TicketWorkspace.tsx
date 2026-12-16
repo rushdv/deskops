@@ -21,8 +21,10 @@ import {
   formatRelativeTime,
 } from '../../lib/format';
 import {
+  ClearanceIndicator,
   HazardTag,
   PriorityIndicator,
+  SkillTag,
   StatusIndicator,
 } from '../Common/StatusIndicators';
 
@@ -331,31 +333,18 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
       )}
 
       {role === 'TECHNICIAN' && (
-        <div className="panel mb-4 px-4 py-3 flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3 text-[13px]">
-            <ShieldCheck
-              size={17}
-              style={{ color: isTechHazard ? 'var(--success)' : 'var(--text-muted)' }}
-            />
-            <span>
-              Clearance:{' '}
-              <strong>{isTechHazard ? 'HAZARD Certified' : 'Standard Maintenance'}</strong>
-              {!isTechHazard && (
-                <span style={{ color: 'var(--text-muted)' }}>
-                  {' '}
-                  &middot; Damp, gas, and electrical hazard jobs require HAZARD certification
-                </span>
-              )}
-            </span>
+        <div className="panel mb-5 px-5 py-3.5 flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3 text-[13px] flex-wrap">
+            <ClearanceIndicator hazardEligible={isTechHazard} />
+            {!isTechHazard && (
+              <span style={{ color: 'var(--text-muted)' }}>
+                &middot; Damp, gas, and electrical hazard jobs require HAZARD certification
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             {(user.skills || []).map((skill) => (
-              <span
-                key={skill}
-                className={`badge ${skill === 'HAZARD' ? 'badge-hazard' : 'badge-neutral'}`}
-              >
-                {skill}
-              </span>
+              <SkillTag key={skill} skill={skill} />
             ))}
           </div>
         </div>
@@ -623,48 +612,48 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                       className={`clickable ${ticket.isHazard ? 'hazard-row' : ''}`}
                       onClick={() => onSelectTicket(ticket)}
                     >
-                      <td style={{ whiteSpace: 'nowrap', width: '92px' }}>
-                        <div className="tabular-nums font-semibold text-xs" style={{ color: 'var(--accent)' }}>
+                      <td style={{ whiteSpace: 'nowrap', width: '98px' }}>
+                        <div className="tabular-nums font-semibold text-[13px]" style={{ color: 'var(--accent)' }}>
                           {ticket.ticketNumber}
                         </div>
-                        <div className="tabular-nums text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        <div className="tabular-nums text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
                           {formatRelativeTime(ticket.createdAt)}
                         </div>
                       </td>
 
-                      <td className="max-w-[230px]">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-semibold text-[13px] leading-snug" style={{ color: 'var(--text-primary)' }}>
+                      <td className="max-w-[260px]">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-[13.5px] leading-snug" style={{ color: 'var(--text-primary)' }}>
                             {ticket.title}
                           </span>
                           {ticket.isHazard && <HazardTag />}
                         </div>
                         <div
-                          className="text-[11.5px] mt-0.5 flex items-center gap-2"
+                          className="text-[12px] mt-0.5 flex items-center gap-2.5"
                           style={{ color: 'var(--text-muted)' }}
                         >
                           <span>{ticket.category}</span>
                           {typeof ticket._count?.comments === 'number' && (
                             <span className="inline-flex items-center gap-1">
-                              <MessageSquare size={11} />
+                              <MessageSquare size={12} />
                               <span className="tabular-nums">{ticket._count.comments}</span>
                             </span>
                           )}
                           {typeof ticket._count?.attachments === 'number' &&
                             ticket._count.attachments > 0 && (
                               <span className="inline-flex items-center gap-1">
-                                <Paperclip size={11} />
+                                <Paperclip size={12} />
                                 <span className="tabular-nums">{ticket._count.attachments}</span>
                               </span>
                             )}
                         </div>
                       </td>
 
-                      <td className="max-w-[130px]">
-                        <div className="font-medium text-xs truncate" style={{ color: 'var(--text-primary)' }} title={ticket.property.name}>
+                      <td className="max-w-[165px]">
+                        <div className="font-medium text-[13px] truncate" style={{ color: 'var(--text-primary)' }} title={ticket.property.name}>
                           {ticket.property.name}
                         </div>
-                        <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        <div className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
                           {ticket.unit.unitNumber}
                         </div>
                       </td>
@@ -677,15 +666,15 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                         <StatusIndicator status={ticket.status} variant="plain" />
                       </td>
 
-                      <td className="max-w-[130px]">
+                      <td className="max-w-[160px]">
                         {ticket.assignedTechnician ? (
                           <div
-                            className="flex items-center gap-1.5"
+                            className="flex items-center gap-2"
                             title={`${ticket.assignedTechnician.name}${techHasHazard ? ' (HAZARD Certified)' : ''}`}
                           >
                             <span
                               aria-hidden="true"
-                              className="w-5 h-5 rounded-full text-[10px] font-semibold flex items-center justify-center shrink-0"
+                              className="w-6 h-6 rounded-full text-[10.5px] font-semibold flex items-center justify-center shrink-0"
                               style={{
                                 backgroundColor: 'var(--bg-subtle)',
                                 color: 'var(--text-secondary)',
@@ -699,19 +688,19 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                                 .slice(0, 2)
                                 .toUpperCase()}
                             </span>
-                            <span className="font-medium text-xs truncate">
+                            <span className="font-medium text-[13px] truncate">
                               {ticket.assignedTechnician.name}
                             </span>
                             {techHasHazard && (
                               <ShieldCheck
-                                size={13}
-                                style={{ color: 'var(--danger)', flexShrink: 0 }}
+                                size={14}
+                                style={{ color: 'var(--accent)', flexShrink: 0 }}
                                 aria-label="HAZARD certified"
                               />
                             )}
                           </div>
                         ) : (
-                          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Unassigned</span>
+                          <span className="text-[12.5px]" style={{ color: 'var(--text-muted)' }}>Unassigned</span>
                         )}
                       </td>
 
@@ -729,8 +718,8 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
           </div>
         ) : (
           /* Board (Kanban) View */
-          <div className="p-3.5 overflow-x-auto">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="p-4 overflow-x-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {boardColumns.map((col) => {
                 const colTickets = filteredTickets.filter((t) =>
                   col.statuses.includes(t.status)
@@ -738,11 +727,11 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                 return (
                   <div
                     key={col.id}
-                    className="rounded-lg border p-2.5 flex flex-col gap-2.5"
+                    className="rounded-lg border p-3 flex flex-col gap-3"
                     style={{
                       borderColor: 'var(--border-subtle)',
                       backgroundColor: 'var(--bg-subtle)',
-                      minHeight: '340px',
+                      minHeight: '380px',
                     }}
                   >
                     <div className="flex items-center justify-between px-1 py-0.5">
@@ -754,7 +743,7 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
 
                     {colTickets.length === 0 ? (
                       <div
-                        className="rounded-md border border-dashed py-8 text-center text-xs"
+                        className="rounded-md border border-dashed py-10 text-center text-xs"
                         style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
                       >
                         Empty
@@ -772,7 +761,7 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                               onSelectTicket(ticket);
                             }
                           }}
-                          className="rounded-lg border p-2.5 text-left cursor-pointer transition-colors"
+                          className="rounded-lg border p-3 text-left cursor-pointer transition-colors"
                           style={{
                             borderColor: ticket.isHazard ? 'var(--danger-border)' : 'var(--border-subtle)',
                             backgroundColor: 'var(--bg-surface)',
@@ -780,13 +769,13 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                           }}
                         >
                           <div className="flex items-center justify-between gap-1 flex-wrap">
-                            <span className="tabular-nums text-[10.5px] font-semibold whitespace-nowrap" style={{ color: 'var(--accent)' }}>
+                            <span className="tabular-nums text-[11px] font-semibold whitespace-nowrap" style={{ color: 'var(--accent)' }}>
                               {ticket.ticketNumber}
                             </span>
                             <PriorityIndicator priority={ticket.priority} compact />
                           </div>
 
-                          <div className="mt-1.5 text-[13px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
+                          <div className="mt-2 text-[13.5px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
                             {ticket.title}
                           </div>
 
@@ -795,7 +784,7 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                             {ticket.status === 'ON_HOLD' && (
                               <StatusIndicator status="ON_HOLD" variant="chip" />
                             )}
-                            <span className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+                            <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
                               {ticket.unit.unitNumber} &middot; {ticket.category}
                             </span>
                           </div>

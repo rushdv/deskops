@@ -22,11 +22,11 @@ const renderBars = (
         key={label}
         style={{
           display: 'grid',
-          gridTemplateColumns: '126px 1fr 70px',
+          gridTemplateColumns: '132px 1fr 76px',
           alignItems: 'center',
-          gap: '10px',
-          marginBottom: '10px',
-          fontSize: '12.5px',
+          gap: '12px',
+          marginBottom: '12px',
+          fontSize: '13px',
         }}
       >
         <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -96,24 +96,24 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ analytics }) => 
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
-        <div className="panel" style={{ padding: '18px 20px' }}>
-          <h3 className="panel-title" style={{ marginBottom: '14px' }}>Tickets by Status</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+        <div className="panel p-5">
+          <h3 className="panel-title mb-4">Tickets by Status</h3>
           {renderBars(statusEntries, Math.max(1, analytics.totalTickets), 'var(--accent)')}
         </div>
 
-        <div className="panel" style={{ padding: '18px 20px' }}>
-          <h3 className="panel-title" style={{ marginBottom: '14px' }}>Tickets by Priority</h3>
+        <div className="panel p-5">
+          <h3 className="panel-title mb-4">Tickets by Priority</h3>
           {renderBars(priorityEntries, Math.max(1, analytics.totalTickets), '#d97706')}
         </div>
 
-        <div className="panel" style={{ padding: '18px 20px' }}>
-          <h3 className="panel-title" style={{ marginBottom: '14px' }}>Tickets by Category</h3>
+        <div className="panel p-5">
+          <h3 className="panel-title mb-4">Tickets by Category</h3>
           {renderBars(categoryEntries, Math.max(1, analytics.totalTickets), '#0d9488')}
         </div>
 
-        <div className="panel" style={{ padding: '18px 20px' }}>
-          <h3 className="panel-title" style={{ marginBottom: '14px' }}>Technician Active Workload</h3>
+        <div className="panel p-5">
+          <h3 className="panel-title mb-4">Technician Active Workload</h3>
           {renderBars(
             (analytics.technicianWorkload || []).map((t) => [t.name, t.activeTickets]),
             maxTechLoad,

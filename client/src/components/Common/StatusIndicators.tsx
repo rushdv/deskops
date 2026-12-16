@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ShieldCheck, Wrench } from 'lucide-react';
 import { TicketPriority, TicketStatus } from '../../types';
 import { STATUS_LABELS } from '../../lib/format';
 
@@ -214,5 +214,36 @@ export const HazardTag: React.FC<{ compact?: boolean }> = ({ compact = false }) 
   >
     <AlertTriangle size={compact ? 10 : 11} />
     <span>HAZARD</span>
+  </span>
+);
+
+export const SkillTag: React.FC<{ skill: string }> = ({ skill }) => {
+  const isHazard = skill === 'HAZARD';
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap"
+      style={{
+        borderColor: isHazard ? 'var(--accent-border)' : 'var(--border-subtle)',
+        backgroundColor: isHazard ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+        color: isHazard ? 'var(--accent)' : 'var(--text-secondary)',
+      }}
+    >
+      {isHazard && <ShieldCheck size={12} className="shrink-0" />}
+      <span>{skill}</span>
+    </span>
+  );
+};
+
+export const ClearanceIndicator: React.FC<{ hazardEligible: boolean }> = ({ hazardEligible }) => (
+  <span
+    className="inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap"
+    style={{ color: hazardEligible ? 'var(--text-primary)' : 'var(--text-muted)' }}
+  >
+    {hazardEligible ? (
+      <ShieldCheck size={14} style={{ color: 'var(--success)' }} className="shrink-0" />
+    ) : (
+      <Wrench size={14} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+    )}
+    <span>{hazardEligible ? 'Hazard Eligible' : 'Standard Trade'}</span>
   </span>
 );
