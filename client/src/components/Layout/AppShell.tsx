@@ -9,9 +9,11 @@ import {
   Menu,
   Moon,
   Plus,
+  Radio,
   RefreshCw,
   ShieldCheck,
   Sun,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { UserSession } from '../../types';
@@ -262,11 +264,12 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <div className="topbar-actions">
             <div
-              className={`status-pill ${socketConnected ? 'live' : ''}`}
-              title={socketConnected ? 'Real-time Socket.io connected' : 'Standard HTTP mode'}
+              className="inline-flex items-center gap-1.5 px-2 text-xs font-medium"
+              style={{ color: socketConnected ? 'var(--success)' : 'var(--text-muted)' }}
+              title={socketConnected ? 'Real-time WebSocket synced' : 'Standard HTTP mode'}
             >
-              <span className="status-dot" />
-              <span>{socketConnected ? 'Live' : 'Standard'}</span>
+              {socketConnected ? <Radio size={13} /> : <WifiOff size={13} />}
+              <span>{socketConnected ? 'Synced' : 'Standard'}</span>
             </div>
 
             <button

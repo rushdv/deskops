@@ -16,12 +16,15 @@ import {
 } from 'lucide-react';
 import { Property, RoleName, Ticket, TicketPriority, TicketStatus, UserSession } from '../../types';
 import {
-  PRIORITY_COLORS,
-  STATUS_BADGE_CLASS,
   STATUS_LABELS,
   exportToCsv,
   formatRelativeTime,
 } from '../../lib/format';
+import {
+  HazardTag,
+  PriorityIndicator,
+  StatusIndicator,
+} from '../Common/StatusIndicators';
 
 interface TicketWorkspaceProps {
   tickets: Ticket[];
@@ -634,12 +637,7 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                           <span className="font-semibold text-[13px] leading-snug" style={{ color: 'var(--text-primary)' }}>
                             {ticket.title}
                           </span>
-                          {ticket.isHazard && (
-                            <span className="badge badge-hazard">
-                              <AlertTriangle size={11} />
-                              HAZARD
-                            </span>
-                          )}
+                          {ticket.isHazard && <HazardTag />}
                         </div>
                         <div
                           className="text-[11.5px] mt-0.5 flex items-center gap-2"
@@ -672,23 +670,11 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                       </td>
 
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <span
-                          className="priority-text text-[11.5px]"
-                          style={{ color: PRIORITY_COLORS[ticket.priority] }}
-                        >
-                          <span
-                            className="priority-dot"
-                            style={{ backgroundColor: PRIORITY_COLORS[ticket.priority] }}
-                          />
-                          {ticket.priority}
-                        </span>
+                        <PriorityIndicator priority={ticket.priority} />
                       </td>
 
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <span className={STATUS_BADGE_CLASS[ticket.status]}>
-                          <span className="badge-dot" />
-                          {STATUS_LABELS[ticket.status]}
-                        </span>
+                        <StatusIndicator status={ticket.status} variant="plain" />
                       </td>
 
                       <td className="max-w-[130px]">
@@ -797,13 +783,7 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                             <span className="tabular-nums text-[10.5px] font-semibold whitespace-nowrap" style={{ color: 'var(--accent)' }}>
                               {ticket.ticketNumber}
                             </span>
-                            <span className="priority-text text-[10px] whitespace-nowrap" style={{ color: PRIORITY_COLORS[ticket.priority] }}>
-                              <span
-                                className="priority-dot"
-                                style={{ backgroundColor: PRIORITY_COLORS[ticket.priority] }}
-                              />
-                              {ticket.priority}
-                            </span>
+                            <PriorityIndicator priority={ticket.priority} compact />
                           </div>
 
                           <div className="mt-1.5 text-[13px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
@@ -811,11 +791,9 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
                           </div>
 
                           <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                            {ticket.isHazard && (
-                              <span className="badge badge-hazard text-[10px]">HAZARD</span>
-                            )}
+                            {ticket.isHazard && <HazardTag compact />}
                             {ticket.status === 'ON_HOLD' && (
-                              <span className="badge badge-on-hold text-[10px]">On Hold</span>
+                              <StatusIndicator status="ON_HOLD" variant="chip" />
                             )}
                             <span className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
                               {ticket.unit.unitNumber} &middot; {ticket.category}

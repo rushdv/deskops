@@ -16,12 +16,15 @@ import {
   TicketStatus,
 } from '../../types';
 import {
-  PRIORITY_COLORS,
-  STATUS_BADGE_CLASS,
   STATUS_LABELS,
   formatEventLabel,
   summarizeEventMetadata,
 } from '../../lib/format';
+import {
+  HazardTag,
+  PriorityIndicator,
+  StatusIndicator,
+} from '../Common/StatusIndicators';
 
 interface TicketDetailDrawerProps {
   ticket: Ticket | null;
@@ -102,20 +105,9 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
               <span className="tabular-nums" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent)' }}>
                 {ticket.ticketNumber}
               </span>
-              <span className={STATUS_BADGE_CLASS[ticket.status]}>
-                <span className="badge-dot" />
-                {STATUS_LABELS[ticket.status]}
-              </span>
-              <span className="priority-text" style={{ color: PRIORITY_COLORS[ticket.priority] }}>
-                <span className="priority-dot" style={{ backgroundColor: PRIORITY_COLORS[ticket.priority] }} />
-                {ticket.priority}
-              </span>
-              {ticket.isHazard && (
-                <span className="badge badge-hazard">
-                  <AlertTriangle size={11} />
-                  HAZARD
-                </span>
-              )}
+              <StatusIndicator status={ticket.status} variant="chip" />
+              <PriorityIndicator priority={ticket.priority} />
+              {ticket.isHazard && <HazardTag />}
             </div>
             <h3 style={{ margin: '8px 0 4px', fontSize: '16px', fontWeight: 600 }}>
               {ticket.title}

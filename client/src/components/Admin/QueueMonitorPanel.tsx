@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database, RotateCcw, Server } from 'lucide-react';
+import { CheckCircle2, Database, MinusCircle, RotateCcw, Server } from 'lucide-react';
 import { DeadLetterState, QueueCounts, ReadinessStatus } from '../../types';
 
 interface QueueMonitorPanelProps {
@@ -72,9 +72,13 @@ export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({
               </div>
             </div>
           </div>
-          <span className={`badge ${dbUp ? 'badge-resolved' : 'badge-hazard'}`}>
-            <span className="badge-dot" />
-            {dbUp ? 'UP' : 'DOWN'}
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide ${
+              dbUp ? 'badge-resolved' : 'badge-hazard'
+            }`}
+          >
+            {dbUp ? <CheckCircle2 size={12} /> : <MinusCircle size={12} />}
+            <span>{dbUp ? 'OPERATIONAL' : 'DEGRADED'}</span>
           </span>
         </div>
 
@@ -97,9 +101,13 @@ export const QueueMonitorPanel: React.FC<QueueMonitorPanelProps> = ({
               </div>
             </div>
           </div>
-          <span className={`badge ${redisUp ? 'badge-resolved' : 'badge-closed'}`}>
-            <span className="badge-dot" />
-            {redisUp ? 'UP' : 'OFFLINE'}
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide ${
+              redisUp ? 'badge-resolved' : 'badge-closed'
+            }`}
+          >
+            {redisUp ? <CheckCircle2 size={12} /> : <MinusCircle size={12} />}
+            <span>{redisUp ? 'OPERATIONAL' : 'OFFLINE'}</span>
           </span>
         </div>
       </div>
